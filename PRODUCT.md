@@ -34,6 +34,8 @@ Une seule app réunit organisation (habitudes, tâches, calendrier, rappels impo
 ## Brand Commitments
 
 - L'organisation des pages et la navigation restent les mêmes pendant la refonte (confirmé).
+- Énergie voulue : « jeu vidéo assumé » ; niveaux, rangs et récompenses doivent se voir (confirmé après la critique du 29/11/2026).
+- L'apparence actuelle (lavande, Inter, fond crème, cartes blanches) est à remplacer, pas à peaufiner (confirmé).
 - Non retenus comme intouchables : le nom, le système de jeu dans sa forme actuelle, la présence des deux apparences (clair/sombre). Ce sont des décisions ouvertes, à trancher avec l'utilisateur au moment voulu.
 
 ## Evidence on Hand
