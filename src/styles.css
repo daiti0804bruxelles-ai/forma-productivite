@@ -116,7 +116,7 @@ button:disabled { cursor: default; opacity: .5; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 h1, h2, h3, p { margin: 0; }
 svg { flex-shrink: 0; }
-.transition, .round-check, .switch, .switch > span, .chip, .bar > div, .nav-item, .theme-card, .swipe-front, .segmented button { transition: all .2s ease; }
+.transition, .round-check, .switch, .switch > span, .chip, .bar > div, .nav-item, .theme-card, .segmented button { transition: all .2s ease; }
 :root[data-motion='reduce'] *, :root[data-motion='reduce'] *::before, :root[data-motion='reduce'] *::after { transition: none !important; animation: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
@@ -315,7 +315,6 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .swipe-complete { background: var(--fill); color: var(--on-fill); box-shadow: inset 1.5px 0 0 var(--fill-border); }
 .swipe-delete { background: var(--danger); color: #FFFFFF; }
 .swipe-front { position: relative; z-index: 1; touch-action: pan-y; background: var(--surface); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.swipe-front.is-dragging { transition: none; }
 .swipe-row.is-leaving { animation: row-leave 1.3s ease forwards; }
 @keyframes row-leave { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .event-row.is-past .row-copy > span { color: var(--text-2); }
@@ -418,7 +417,8 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .settings-hint { color: var(--text-2); font-size: .85rem; line-height: 1.45; }
 
 /* ───────────── Fenêtres ───────────── */
-.modal-backdrop, .sheet-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--overlay); animation: fade-in .18s ease; }
+.modal-backdrop, .sheet-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: var(--overlay); transition: background-color .2s ease; }
+@starting-style { .modal-backdrop, .sheet-backdrop { background-color: transparent; } }
 .modal { width: min(100%, 480px); max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding: 24px; border-radius: 22px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .modal-head h2 { font-size: 1.25rem; font-weight: 700; }
@@ -426,7 +426,9 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .modal-form > label, .modal-form .field-row > label { display: grid; gap: 8px; color: var(--text-2); font-size: .8rem; font-weight: 600; }
 .modal-form select { appearance: auto; }
 .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 6px; }
-.sheet { width: min(100%, 520px); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 18px; padding: 12px 20px 24px; border-radius: 26px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); animation: sheet-up .24s cubic-bezier(.2, .8, .2, 1); }
+.sheet { width: min(100%, 520px); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 18px; padding: 12px 20px 24px; border-radius: 26px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); transition: transform .2s cubic-bezier(0.165, 0.84, 0.44, 1), opacity .2s cubic-bezier(0.165, 0.84, 0.44, 1); }
+/* Entrée par transition (pas d'animation @keyframes) : une fiche qu'on attrape en route ne saute pas. */
+@starting-style { .sheet { transform: translateY(24px); opacity: 0; } }
 .sheet-grabber { justify-self: center; width: 38px; height: 5px; border-radius: 999px; background: var(--ring); opacity: .6; }
 .sheet-head { display: flex; align-items: center; gap: 8px; }
 .sheet-head .segmented { flex: 1; }
@@ -434,7 +436,6 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .sheet-actions .primary-btn { min-width: 140px; min-height: 52px; }
 .more-sheet { gap: 4px; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 .fab { position: fixed; z-index: 30; right: max(24px, env(safe-area-inset-right)); bottom: 28px; width: 58px; height: 58px; border-radius: 999px; display: grid; place-items: center; border: 1.5px solid var(--fill-border); background: var(--fill); color: var(--on-fill); box-shadow: 0 10px 28px rgba(0, 0, 0, .22); }
 .fab:active { transform: scale(.94); }
@@ -533,7 +534,8 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
   .bottom-nav button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; border: 0; background: transparent; color: var(--text-2); font-size: 11px; font-weight: 500; }
   .bottom-nav button.selected { color: var(--accent); font-weight: 600; }
   .modal-backdrop, .sheet-backdrop { align-items: end; padding: 0; }
-  .modal, .sheet { width: 100%; max-height: 92dvh; border-radius: 26px 26px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .modal, .sheet { width: 100%; max-height: 92dvh; border-radius: 26px 26px 0 0; padding-bottom: calc(24px + env(safe-area-inset-bottom)); transition: transform .5s cubic-bezier(0.32, 0.72, 0, 1); }
+  @starting-style { .modal, .sheet { transform: translateY(100%); opacity: 1; } }
 }
 
 /* Page Compétences : hexagone + fiche par domaine */
@@ -555,7 +557,7 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .domain-row svg { color: var(--text-2); }
 .history-toggle { margin: 8px 0 12px; }
 .sheet-handle { display: grid; justify-items: center; padding: 10px 0 14px; margin-top: -6px; touch-action: none; cursor: grab; }
-.skill-sheet { gap: 14px; transition: transform .2s ease; overscroll-behavior: contain; }
+.skill-sheet { gap: 14px; overscroll-behavior: contain; }
 .skill-sheet-head { align-items: flex-start; justify-content: space-between; }
 .skill-sheet-head h2 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; }
 .skill-sub { margin-top: 4px; color: var(--text-2); font-size: .85rem; }
