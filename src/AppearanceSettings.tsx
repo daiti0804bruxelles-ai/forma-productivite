@@ -1,10 +1,9 @@
 import type { Appearance, TextSize, ThemeChoice } from './theme'
 
 const THEME_OPTIONS: { id: ThemeChoice; label: string; swatch: [string, string] }[] = [
-  { id: 'auto', label: 'Automatique', swatch: ['#F4F3EF', '#1B1B1F'] },
-  { id: 'clair', label: 'Clair', swatch: ['#F4F3EF', '#FFFFFF'] },
-  { id: 'sombre', label: 'Sombre', swatch: ['#0F0F11', '#2A2A30'] },
-  { id: 'rose', label: 'Rose doux', swatch: ['#E8CBD4', '#F8E6EB'] },
+  { id: 'sombre', label: 'Prune nuit', swatch: ['#221A2E', '#F0A93A'] },
+  { id: 'clair', label: 'Prune pâle', swatch: ['#F3EFF6', '#E59A1C'] },
+  { id: 'rose', label: 'Rose doux', swatch: ['#EBCFD8', '#E9A13A'] },
 ]
 const SIZE_OPTIONS: { id: TextSize; label: string; sample: string }[] = [
   { id: 'standard', label: 'Standard', sample: '0.95rem' },
@@ -18,13 +17,12 @@ export default function AppearanceSettings({ value, onChange }: { value: Appeara
     <section className="settings-group">
       <h3>Thème</h3>
       <div className="theme-grid" role="radiogroup" aria-label="Thème">
-        {THEME_OPTIONS.map(option => <button key={option.id} type="button" role="radio" aria-checked={value.theme === option.id}
+        {THEME_OPTIONS.map(option => <button key={option.id} type="button" role="radio" aria-checked={(value.theme === 'auto' ? 'sombre' : value.theme) === option.id}
           className="theme-card" onClick={() => set({ theme: option.id })}>
           <span className="theme-swatch" aria-hidden="true"><span style={{ background: option.swatch[0] }} /><span style={{ background: option.swatch[1] }} /></span>
           <span>{option.label}</span>
         </button>)}
       </div>
-      {value.theme === 'auto' && <p className="settings-hint">Suit le mode clair ou sombre de ton appareil.</p>}
     </section>
     <section className="settings-group">
       <h3>Taille du texte</h3>
