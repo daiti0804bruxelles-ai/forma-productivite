@@ -59,7 +59,7 @@ type AppData = { habits:Habit[]; tasks:Task[]; taskOrder?:string[]; events:Event
 const todayKey = () => currentDayKey()
 /** Blocs de la page Aujourd'hui que l'on peut masquer (l'alerte « N'oublie pas » reste toujours visible). */
 type TodaySection='level'|'streak'|'progress'|'focus'|'events'|'tasks'|'habits'
-const TODAY_SECTIONS:{id:TodaySection;label:string;hint?:string}[]=[{id:'level',label:'Niveau et XP'},{id:'streak',label:'Série'},{id:'progress',label:'Progression du jour',hint:'Ne compte que les blocs affichés'},{id:'focus',label:'Objectif mis en avant'},{id:'events',label:'Programme',hint:'Activités du calendrier'},{id:'tasks',label:'Tâches'},{id:'habits',label:'Habitudes'}]
+const TODAY_SECTIONS:{id:TodaySection;label:string;hint?:string}[]=[{id:'level',label:'XP du jour'},{id:'streak',label:'Série'},{id:'progress',label:'Progression du jour',hint:'Ne compte que les blocs affichés'},{id:'focus',label:'Objectif mis en avant'},{id:'events',label:'Programme',hint:'Activités du calendrier'},{id:'tasks',label:'Tâches'},{id:'habits',label:'Habitudes'}]
 const weekdayOptions=[{day:1,label:'Lun'},{day:2,label:'Mar'},{day:3,label:'Mer'},{day:4,label:'Jeu'},{day:5,label:'Ven'},{day:6,label:'Sam'},{day:0,label:'Dim'}]
 
 function rollOverTasks(value:AppData,today=todayKey()):AppData {return advanceDay(value,today) as AppData}
@@ -668,7 +668,7 @@ useEffect(() => {
      <section className="today-head">
       <div><p className="today-date">{frDate(makeDate(todayKey()),{weekday:'long',day:'numeric',month:'long'})}</p><h1>Aujourd’hui</h1></div>
      </section>
-     {(shows('level')||shows('streak')||shows('progress')&&(dayTotal>0||restsToday.length>0))&&<PlayerCard ledger={data.xpLedger} today={todayKey()} showLevel={shows('level')}
+     {(shows('level')||shows('streak')||shows('progress')&&(dayTotal>0||restsToday.length>0))&&<PlayerCard ledger={data.xpLedger} today={todayKey()} showXp={shows('level')}
       streak={shows('streak')?<StreakFlame streak={activityStreak} activeToday={activityDays.has(todayKey())}/>:undefined}
       day={shows('progress')&&dayTotal>0?{done:dayDone,total:dayTotal,percent:dayProgress}:undefined}
       status={shows('progress')&&(boostActive(data)||goldBoostActive(data)||data.protectedDays?.includes(todayKey())||restsToday.length>0)?<div className="game-status">{goldBoostActive(data)&&<span>Or ×2 jusqu’à {new Date(data.goldBoostUntil!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>}{restsToday.length>0&&<button type="button" className="game-chip" onClick={()=>setRestOpen(true)}>Mode repos · {restSkillsLabel([...new Set(restsToday.flatMap(r=>r.skillIds))])}</button>}{boostActive(data)&&<span>Boost XP ×2 jusqu’à {new Date(data.boostUntil!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>}{data.protectedDays?.includes(todayKey())&&<span>Journée protégée par un joker</span>}</div>:undefined}/>}

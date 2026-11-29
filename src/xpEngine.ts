@@ -86,14 +86,6 @@ export function progressFromEvents(events: readonly { amountPerSkill: number }[]
   return { xp, level: highestLevel, current: xp - base, required: xpToNextLevel(highestLevel) }
 }
 
-/**
- * Niveau du personnage : toute l'XP gagnée, toutes compétences confondues (une action à 3 compétences compte 3 fois),
- * sur la même courbe que les compétences. Comme elles, il ne redescend jamais.
- */
-export function playerProgress(ledger: XpLedger | undefined): XpProgress {
-  return progressFromEvents((ledger?.events ?? []).map(event => ({ amountPerSkill: event.amountPerSkill * event.skillIds.length })))
-}
-
 /** XP nette gagnée un jour donné (pénalités déduites). */
 export function xpOnDay(ledger: XpLedger | undefined, day: string, dayOf: (iso: string) => string) {
   return (ledger?.events ?? []).filter(event => dayOf(event.at) === day).reduce((sum, event) => sum + event.amountPerSkill * event.skillIds.length, 0)
