@@ -1,10 +1,11 @@
 import { penalizeXp, type XpLedger } from './xpEngine'
 import type { SkillId } from './skillsCatalog'
 import { isPaused, type Excused, type RestPeriod } from './rest'
+import { nextMonthly, nextMonthlyAfter, occursMonthly } from './monthly'
 
 export type ScheduledHabit = { id: string; skillIds?: SkillId[]; createdOn?: string; days?: number[] }
-export type ScheduledTask = { id: string; date: string; done: boolean; recurring?: boolean; skillIds?: SkillId[]; dueDate?: string; createdOn?: string }
-export type ScheduledEvent = { id: string; date: string; repeatDays?: number[]; skillIds?: SkillId[]; createdOn?: string }
+export type ScheduledTask = { id: string; date: string; done: boolean; recurring?: boolean; monthDay?: number; subtasks?: { id: string; title: string; done: boolean }[]; skillIds?: SkillId[]; dueDate?: string; createdOn?: string }
+export type ScheduledEvent = { id: string; date: string; repeatDays?: number[]; monthDay?: number; skillIds?: SkillId[]; createdOn?: string }
 export type ScheduledData<H extends ScheduledHabit, T extends ScheduledTask> = {
   habits: H[]
   tasks: T[]
@@ -22,9 +23,9 @@ export type ScheduledData<H extends ScheduledHabit, T extends ScheduledTask> = {
 }
 const toDate = (s: string) => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d) }
 const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
-/** Une activité a lieu ce jour-là : à sa date, ou les jours de répétition suivants. */
-export const eventOccursOn = (event: { date: string; repeatDays?: number[] }, day: string) =>
-  event.date === day || (day > event.date && Array.isArray(event.repeatDays) && event.repeatDays.includes(toDate(day).getDay()))
+/** Une activité a lieu ce jour-là : à sa date, ou les jours de répétition suivants (semaine ou mois). */
+export const eventOccursOn = (event: { date: string; repeatDays?: number[]; monthDay?: number }, day: string) =>
+  event.date === day || (day > event.date && (event.monthDay ? occursMonthly(event.monthDay, day) : Array.isArray(event.repeatDays) && event.repeatDays.includes(toDate(day).getDay())))
 const nextDay = (d: Date) => { const result = new Date(d); result.setDate(result.getDate()+1); return result }
 
 /** Idempotent daily rollover. Never backfills penalties before the first check. */
@@ -93,6 +94,13 @@ export function rollOverTasks<H extends ScheduledHabit, T extends ScheduledTask>
   const tasks = value.tasks.flatMap(task => {
     if (task.date >= today) return [task]
     if (task.recurring) return [{ ...task, date: today, done: false }]
+    // Tâche mensuelle faite : elle revient à sa prochaine date du mois (sous-tâches décochées).
+    if (task.monthDay && task.done) {
+      const after = nextMonthlyAfter(task.monthDay, task.dueDate || task.date)
+      const date = after >= today ? after : nextMonthly(task.monthDay, today)
+      const rest = { ...task }; delete rest.dueDate
+      return [{ ...rest, date, done: false, ...(task.subtasks ? { subtasks: task.subtasks.map(st => ({ ...st, done: false })) } : {}) } as unknown as T]
+    }
     if (task.done) return []
     return [{ ...task, date: today, dueDate: task.dueDate || task.date }]
   }) as T[]

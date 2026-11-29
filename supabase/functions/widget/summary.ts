@@ -5,7 +5,7 @@
 type Item = { id: string; title: string; skillIds?: string[] }
 type Data = {
   habits?: (Item & { days?: number[]; period?: string })[]; tasks?: (Item & { date: string; done: boolean })[]
-  events?: (Item & { date: string; time?: string; repeatDays?: number[] })[]
+  events?: (Item & { date: string; time?: string; repeatDays?: number[]; monthDay?: number })[]
   completedHabits?: Record<string, string[]>; completedEvents?: Record<string, string[]>
   activityDays?: string[]; frozenDays?: string[]
   restPeriods?: { from: string; to?: string; skillIds: string[] }[]; excused?: Record<string, string[]>
@@ -28,7 +28,8 @@ export type WidgetGoal = { id: string; title: string; mode: 'add' | 'value'; cur
 
 const weekday = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay() }
 const prev = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10) }
-const occurs = (e: { date: string; repeatDays?: number[] }, day: string) => e.date === day || (day > e.date && Array.isArray(e.repeatDays) && e.repeatDays.includes(weekday(day)))
+const monthHit = (monthDay: number, day: string) => { const [y, m, d] = day.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return d === (monthDay === -1 ? last : Math.min(monthDay, last)) }
+const occurs = (e: { date: string; repeatDays?: number[]; monthDay?: number }, day: string) => e.date === day || (day > e.date && (e.monthDay ? monthHit(e.monthDay, day) : Array.isArray(e.repeatDays) && e.repeatDays.includes(weekday(day))))
 
 export function summarize(data: Data, day: string, time: string): WidgetSummary {
   const now = `${day}T${time}`
