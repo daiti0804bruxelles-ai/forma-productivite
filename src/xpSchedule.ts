@@ -1,9 +1,10 @@
 import { penalizeXp, type XpLedger } from './xpEngine'
 import type { SkillId } from './skillsCatalog'
 import { isPaused, type Excused, type RestPeriod } from './rest'
+import { nextMonthly, nextMonthlyAfter } from './monthly'
 
 export type ScheduledHabit = { id: string; skillIds?: SkillId[]; createdOn?: string; days?: number[] }
-export type ScheduledTask = { id: string; date: string; done: boolean; recurring?: boolean; skillIds?: SkillId[]; dueDate?: string; createdOn?: string }
+export type ScheduledTask = { id: string; date: string; done: boolean; recurring?: boolean; monthDay?: number; subtasks?: { id: string; title: string; done: boolean }[]; skillIds?: SkillId[]; dueDate?: string; createdOn?: string }
 export type ScheduledEvent = { id: string; date: string; repeatDays?: number[]; skillIds?: SkillId[]; createdOn?: string }
 export type ScheduledData<H extends ScheduledHabit, T extends ScheduledTask> = {
   habits: H[]
@@ -93,6 +94,13 @@ export function rollOverTasks<H extends ScheduledHabit, T extends ScheduledTask>
   const tasks = value.tasks.flatMap(task => {
     if (task.date >= today) return [task]
     if (task.recurring) return [{ ...task, date: today, done: false }]
+    // Tâche mensuelle faite : elle revient à sa prochaine date du mois (sous-tâches décochées).
+    if (task.monthDay && task.done) {
+      const after = nextMonthlyAfter(task.monthDay, task.dueDate || task.date)
+      const date = after >= today ? after : nextMonthly(task.monthDay, today)
+      const rest = { ...task }; delete rest.dueDate
+      return [{ ...rest, date, done: false, ...(task.subtasks ? { subtasks: task.subtasks.map(st => ({ ...st, done: false })) } : {}) } as unknown as T]
+    }
     if (task.done) return []
     return [{ ...task, date: today, dueDate: task.dueDate || task.date }]
   }) as T[]

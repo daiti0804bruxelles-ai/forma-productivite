@@ -43,13 +43,16 @@ import { activeRests, isPaused, isExcused, isRestPeriod, type Excused, type Rest
 import StreakFlame from './StreakFlame'
 import { useSortable, type SortGroups } from './useSortable'
 import QuickAdd, { type QuickAddPayload, type QuickAddType } from './QuickAdd'
+import RepeatPicker from './RepeatPicker'
+import { monthDayFor, monthDayLabel, occursMonthly, taskXpKey, validMonthDay } from './monthly'
 import AppearanceSettings from './AppearanceSettings'
 import { isAppearance, readCachedAppearance, useAppearance, type Appearance } from './theme'
 type Page = 'dashboard' | 'habits' | 'tasks' | 'calendar' | 'goals' | 'skills' | 'memos'
 type Period = 'Matin' | 'Après-midi' | 'Soir'
 type Habit = { id:string; title:string; period:Period; category:string; skillIds?:SkillId[]; createdOn?:string; difficulty?:Difficulty; days?:number[] }
 type Subtask = { id:string; title:string; done:boolean }
-type Task = { id:string; goalStep?:{goalId:string;stepId:string}; subtasks?:Subtask[]; title:string; category:string; date:string; done:boolean; recurring?:boolean; skillIds?:SkillId[]; dueDate?:string; createdOn?:string; difficulty?:Difficulty }
+type Task = { id:string; goalStep?:{goalId:string;stepId:string}; subtasks?:Subtask[]; title:string; category:string; date:string; done:boolean; recurring?:boolean; monthDay?:number; skillIds?:SkillId[]; dueDate?:string; createdOn?:string; difficulty?:Difficulty }
+const repeatTag=(t:{recurring?:boolean;monthDay?:number})=>t.recurring?' · chaque jour':t.monthDay?` · ${monthDayLabel(t.monthDay)}`:''
 type Event = { id:string; title:string; date:string; time:string; endTime?:string; category:string; repeatDays?:number[]; skillIds?:SkillId[]; difficulty?:Difficulty; createdOn?:string }
 type AppData = { habits:Habit[]; tasks:Task[]; taskOrder?:string[]; events:Event[]; goals?:Goal[]; completedHabits:Record<string,string[]>; completedEvents?:Record<string,string[]>; activityDays?:string[]; xpLedger?:XpLedger; characterAppearance?:CharacterAppearance; avatarPath?:string; avatarUpdatedAt?:string; lastPenaltyCheckDate?:string; appearance?:Appearance; xpVersion?:number; legacyXpLedger?:XpLedger; timeZone?:string; notifications?:NotificationPrefs; focusGoalId?:string; restPeriods?:RestPeriod[]; excused?:Excused; memos?:Memo[]; widgetKey?:string; todayHidden?:TodaySection[] } & GameState
 const todayKey = () => currentDayKey()
@@ -88,7 +91,7 @@ function isAppData(value:unknown):value is AppData{
   if(d.activityDays!==undefined&&(!Array.isArray(d.activityDays)||d.activityDays.length>20000||!d.activityDays.every(validDate)))return false
  if(!d.habits.every(h=>h&&validText(h.id)&&validText(h.title)&&validText(h.category)&&['Matin','Après-midi','Soir'].includes(h.period)&&validSkills(h.skillIds)&&(h.createdOn===undefined||validDate(h.createdOn))))return false
  if(d.taskOrder!==undefined&&(!Array.isArray(d.taskOrder)||d.taskOrder.length>10000||!d.taskOrder.every(validText)||new Set(d.taskOrder).size!==d.taskOrder.length))return false
-  if(!d.tasks.every(t=>t&&validText(t.id)&&validText(t.title)&&validText(t.category)&&validDate(t.date)&&typeof t.done==='boolean'&&(t.recurring===undefined||typeof t.recurring==='boolean')&&validSkills(t.skillIds)&&(t.subtasks===undefined||(Array.isArray(t.subtasks)&&t.subtasks.length<=100&&t.subtasks.every(st=>st&&validText(st.id)&&validText(st.title)&&typeof st.done==='boolean')))&&(t.dueDate===undefined||validDate(t.dueDate))&&(t.createdOn===undefined||validDate(t.createdOn))))return false
+  if(!d.tasks.every(t=>t&&validText(t.id)&&validText(t.title)&&validText(t.category)&&validDate(t.date)&&typeof t.done==='boolean'&&(t.recurring===undefined||typeof t.recurring==='boolean')&&validMonthDay(t.monthDay)&&validSkills(t.skillIds)&&(t.subtasks===undefined||(Array.isArray(t.subtasks)&&t.subtasks.length<=100&&t.subtasks.every(st=>st&&validText(st.id)&&validText(st.title)&&typeof st.done==='boolean')))&&(t.dueDate===undefined||validDate(t.dueDate))&&(t.createdOn===undefined||validDate(t.createdOn))))return false
  if(!d.events.every(e=>e&&validText(e.id)&&validText(e.title)&&validText(e.category)&&validDate(e.date)&&typeof e.time==='string'&&/^\d{2}:\d{2}$/.test(e.time)&&(e.endTime===undefined||(typeof e.endTime==='string'&&/^\d{2}:\d{2}$/.test(e.endTime)&&e.endTime>e.time))&&(e.repeatDays===undefined||(Array.isArray(e.repeatDays)&&e.repeatDays.length>0&&e.repeatDays.length<=7&&e.repeatDays.every(day=>Number.isInteger(day)&&day>=0&&day<=6)&&new Set(e.repeatDays).size===e.repeatDays.length))&&validSkills(e.skillIds)&&(e.difficulty===undefined||isDifficulty(e.difficulty))&&(e.createdOn===undefined||validDate(e.createdOn))))return false
  if(d.completedEvents!==undefined&&(!d.completedEvents||typeof d.completedEvents!=='object'||Array.isArray(d.completedEvents)||!Object.entries(d.completedEvents).every(([day,ids])=>validDate(day)&&Array.isArray(ids)&&ids.length<=1000&&ids.every(validText))))return false
  if(d.appearance!==undefined&&!isAppearance(d.appearance))return false
@@ -292,6 +295,7 @@ useEffect(()=>{
  const [formCategory,setFormCategory]=useState('Travail')
  const [formPeriod,setFormPeriod]=useState<Period>('Matin')
  const [formRecurring,setFormRecurring]=useState(false)
+ const [formMonthDay,setFormMonthDay]=useState<number|null>(null)
  const [formDate,setFormDate]=useState(todayKey())
  const [formTime,setFormTime]=useState('09:00')
  const [formEndTime,setFormEndTime]=useState('10:00')
@@ -358,7 +362,7 @@ useEffect(() => {
  const toggleTask=(taskId:string)=>setData(prev=>{
   const task=prev.tasks.find(t=>t.id===taskId)
   if(!task)return prev
-  const key=task.recurring?`task:${task.id}:${task.date}`:`task:${task.id}`
+  const key=taskXpKey(task)
   const next:AppData={
     ...prev,
     tasks:prev.tasks.map(t=>t.id===taskId?{...t,done:!t.done}:t),
@@ -367,8 +371,8 @@ useEffect(() => {
   }
   return next
  })
- const openAdd=(type:'task'|'habit'|'event',date=todayKey())=>{setEditing(null);setEditingShared(null);setFormTogether(false);setFormTitle('');setFormSkillIds([]);setFormCategory('Travail');setFormPeriod('Matin');setFormRecurring(false);setFormDate(date);setFormTime('09:00');setFormEndTime('10:00');setFormRepeatDays([]);setFormDifficulty('moyen');setFormDays([]);setFormSkillsTouched(false);setFormEventXp(false);setModal(type)}
- const openEdit=(type:'task'|'habit'|'event',record:Task|Habit|Event)=>{setEditing(record.id);setEditingShared(null);setFormTogether(false);setFormTitle(record.title);setFormSkillsTouched(true);setFormDifficulty('difficulty' in record&&record.difficulty?record.difficulty:'moyen');setFormDays('days' in record&&record.days?record.days:[]);setFormSkillIds('skillIds' in record ? (record.skillIds || []) : []);setFormEventXp(Boolean('skillIds' in record&&record.skillIds?.length));setFormCategory(record.category);if('period'in record)setFormPeriod(record.period);if('recurring'in record)setFormRecurring(Boolean(record.recurring));if('date'in record)setFormDate(record.date);if('time'in record){setFormRepeatDays(record.repeatDays||[]);setFormTime(record.time);const [hours,minutes]=record.time.split(':').map(Number);setFormEndTime(record.endTime||`${String(Math.min(hours+1,23)).padStart(2,'0')}:${String(hours===23?Math.min(minutes+1,59):minutes).padStart(2,'0')}`)}setModal(type)}
+ const openAdd=(type:'task'|'habit'|'event',date=todayKey())=>{setEditing(null);setEditingShared(null);setFormTogether(false);setFormTitle('');setFormSkillIds([]);setFormCategory('Travail');setFormPeriod('Matin');setFormRecurring(false);setFormMonthDay(null);setFormDate(date);setFormTime('09:00');setFormEndTime('10:00');setFormRepeatDays([]);setFormDifficulty('moyen');setFormDays([]);setFormSkillsTouched(false);setFormEventXp(false);setModal(type)}
+ const openEdit=(type:'task'|'habit'|'event',record:Task|Habit|Event)=>{setEditing(record.id);setEditingShared(null);setFormTogether(false);setFormTitle(record.title);setFormSkillsTouched(true);setFormDifficulty('difficulty' in record&&record.difficulty?record.difficulty:'moyen');setFormDays('days' in record&&record.days?record.days:[]);setFormSkillIds('skillIds' in record ? (record.skillIds || []) : []);setFormEventXp(Boolean('skillIds' in record&&record.skillIds?.length));setFormCategory(record.category);if('period'in record)setFormPeriod(record.period);if('recurring'in record)setFormRecurring(Boolean(record.recurring));setFormMonthDay('monthDay'in record&&record.monthDay?record.monthDay:null);if('date'in record)setFormDate(record.date);if('time'in record){setFormRepeatDays(record.repeatDays||[]);setFormTime(record.time);const [hours,minutes]=record.time.split(':').map(Number);setFormEndTime(record.endTime||`${String(Math.min(hours+1,23)).padStart(2,'0')}:${String(hours===23?Math.min(minutes+1,59):minutes).padStart(2,'0')}`)}setModal(type)}
  // XP d'une activité : compétences + difficulté si activé. createdOn = début des pénalités (jamais rétroactives).
  const eventXpFields=(previous?:Event)=>formEventXp&&formSkillIds.length?{skillIds:formSkillIds,difficulty:formDifficulty,createdOn:previous?.skillIds?.length&&previous.createdOn?previous.createdOn:todayKey()}:{skillIds:undefined,difficulty:undefined,createdOn:undefined}
  // Tâche faite ensemble : ouverte dans le même formulaire que les autres tâches.
@@ -378,11 +382,11 @@ useEffect(() => {
   if(modal!=='task')return false
   const fields={title,due_date:formDate,difficulty:formDifficulty,skill_ids:formSkillIds}
   if(editingShared&&formTogether){void shared.updateTask(editingShared,fields);return true}
-  if(editingShared&&!formTogether){setData(prev=>({...prev,tasks:[...prev.tasks,{id:id(),title,date:formDate,recurring:formRecurring,category:formCategory,done:false,skillIds:formSkillIds,difficulty:formDifficulty,createdOn:todayKey()}]}));void shared.removeTask(editingShared);return true}
+  if(editingShared&&!formTogether){setData(prev=>({...prev,tasks:[...prev.tasks,{id:id(),title,date:formDate,recurring:formRecurring,monthDay:formMonthDay??undefined,category:formCategory,done:false,skillIds:formSkillIds,difficulty:formDifficulty,createdOn:todayKey()}]}));void shared.removeTask(editingShared);return true}
   if(formTogether){void shared.addTask(fields).then(ok=>{if(ok&&editing)setData(prev=>({...prev,tasks:prev.tasks.filter(t=>t.id!==editing)}))});return true}
   return false
  }
- const submit=(e:FormEvent)=>{e.preventDefault();if(!formTitle.trim()||!modal)return;if(submitTogether(formTitle.trim())){setModal(null);return}if(modal==='event'&&formEndTime<=formTime)return;const title=formTitle.trim();if(modal==='habit'){setData(prev=>({...prev,habits:editing?prev.habits.map(h=>h.id===editing?{...h,title,period:formPeriod,category:formCategory,skillIds:formSkillIds,difficulty:formDifficulty,days:formDays.length?formDays:undefined}:h):[...prev.habits,{id:id(),title,period:formPeriod,category:formCategory,skillIds:formSkillIds,difficulty:formDifficulty,days:formDays.length?formDays:undefined,createdOn:todayKey()}]}))}if(modal==='task'){setData(prev=>({...prev,tasks:editing?prev.tasks.map(t=>t.id===editing?{...t,title,date:formDate,dueDate:formDate===t.date?t.dueDate:undefined,recurring:formRecurring,category:formCategory,skillIds:formSkillIds,difficulty:formDifficulty}:t):[...prev.tasks,{id:id(),title,date:formDate,recurring:formRecurring,category:formCategory,done:false,skillIds:formSkillIds,difficulty:formDifficulty,createdOn:todayKey()}]}))}if(modal==='event'){setData(prev=>({...prev,events:editing?prev.events.map(ev=>ev.id===editing?{...ev,title,date:formDate,time:formTime,endTime:formEndTime,repeatDays:formRepeatDays.length?formRepeatDays:undefined,category:formCategory,...eventXpFields(ev)}:ev):[...prev.events,{id:id(),title,date:formDate,time:formTime,endTime:formEndTime,category:formCategory,repeatDays:formRepeatDays.length?formRepeatDays:undefined,...eventXpFields()}]}))}setModal(null)}
+ const submit=(e:FormEvent)=>{e.preventDefault();if(!formTitle.trim()||!modal)return;if(submitTogether(formTitle.trim())){setModal(null);return}if(modal==='event'&&formEndTime<=formTime)return;const title=formTitle.trim();if(modal==='habit'){setData(prev=>({...prev,habits:editing?prev.habits.map(h=>h.id===editing?{...h,title,period:formPeriod,category:formCategory,skillIds:formSkillIds,difficulty:formDifficulty,days:formDays.length?formDays:undefined}:h):[...prev.habits,{id:id(),title,period:formPeriod,category:formCategory,skillIds:formSkillIds,difficulty:formDifficulty,days:formDays.length?formDays:undefined,createdOn:todayKey()}]}))}if(modal==='task'){if(page==='calendar')setShowCalendarTasks(true);setData(prev=>({...prev,tasks:editing?prev.tasks.map(t=>t.id===editing?{...t,title,date:formDate,dueDate:formDate===t.date?t.dueDate:undefined,recurring:formRecurring,monthDay:formMonthDay??undefined,category:formCategory,skillIds:formSkillIds,difficulty:formDifficulty}:t):[...prev.tasks,{id:id(),title,date:formDate,recurring:formRecurring,monthDay:formMonthDay??undefined,category:formCategory,done:false,skillIds:formSkillIds,difficulty:formDifficulty,createdOn:todayKey()}]}))}if(modal==='event'){setData(prev=>({...prev,events:editing?prev.events.map(ev=>ev.id===editing?{...ev,title,date:formDate,time:formTime,endTime:formEndTime,repeatDays:formRepeatDays.length?formRepeatDays:undefined,category:formCategory,...eventXpFields(ev)}:ev):[...prev.events,{id:id(),title,date:formDate,time:formTime,endTime:formEndTime,category:formCategory,repeatDays:formRepeatDays.length?formRepeatDays:undefined,...eventXpFields()}]}))}setModal(null)}
  const deleteItem=(type:'task'|'habit'|'event',itemId:string)=>setPendingDelete({type,id:itemId})
  const confirmDelete=()=>{if(!pendingDelete)return;const {type,id:itemId}=pendingDelete;setData(prev=>type==='task'?{...prev,tasks:prev.tasks.filter(t=>t.id!==itemId)}:type==='event'?{...prev,events:prev.events.filter(e=>e.id!==itemId)}:{...prev,habits:prev.habits.filter(h=>h.id!==itemId)});setPendingDelete(null);setModal(null)}
  const [autoBackups,setAutoBackups]=useState<BackupInfo[]|null>(null)
@@ -479,7 +483,7 @@ useEffect(() => {
   const subtasks=(task.subtasks||[]).map(st=>st.id===subtaskId?{...st,done:!st.done}:st)
   const complete=subtasks.length>0&&subtasks.every(st=>st.done)
   const newlyCompleted=complete&&!task.done
-  const key=task.recurring?`task:${task.id}:${task.date}`:`task:${task.id}`
+  const key=taskXpKey(task)
   return {...prev,tasks:prev.tasks.map(t=>t.id===taskId?{...t,subtasks,done:complete}:t),
    activityDays:newlyCompleted?Array.from(new Set([...(prev.activityDays||[]),todayKey()])):prev.activityDays,
    ...(newlyCompleted?earn(prev,key,'task',task.skillIds,task.difficulty,task.title):{})}
@@ -487,7 +491,8 @@ useEffect(() => {
  const removeSubtask=(taskId:string,subtaskId:string)=>setData(prev=>({...prev,tasks:prev.tasks.map(t=>t.id===taskId?{...t,subtasks:(t.subtasks||[]).filter(st=>st.id!==subtaskId)}:t)}))
  const monthDays=useMemo(()=>{const first=new Date(visibleMonth.getFullYear(),visibleMonth.getMonth(),1);const offset=(first.getDay()+6)%7;return Array.from({length:42},(_,i)=>new Date(first.getFullYear(),first.getMonth(),1-offset+i))},[visibleMonth])
  const selectedEvents=data.events.filter(e=>eventOccursOn(e,selectedDate)).sort((a,b)=>a.time.localeCompare(b.time))
- const selectedCalendarTasks=showCalendarTasks?data.tasks.filter(t=>t.date===selectedDate):[]
+ const tasksOn=(day:string)=>data.tasks.filter(t=>t.date===day||(t.monthDay&&day>t.date&&occursMonthly(t.monthDay,day)))
+ const selectedCalendarTasks=showCalendarTasks?tasksOn(selectedDate):[]
  const [quickAdd,setQuickAdd]=useState<QuickAddType|null>(null)
  const [appearanceOpen,setAppearanceOpen]=useState(false)
  const [xpFlash,setXpFlash]=useState<{id:string;amount:number;gold?:number}|null>(null)
@@ -532,7 +537,7 @@ useEffect(() => {
   if(!done&&h.skillIds?.length&&!earned(`habit:${h.id}:${todayKey()}`))setXpFlash({id:h.id,amount:xpForDifficulty(h.difficulty)*xpMultiplier(data)*(h.skillIds?.length||1),gold:GOLD_BY_DIFFICULTY[h.difficulty??'moyen']*goldMultiplier(data)})
  }
  const checkTask=(t:Task)=>{
-  const key=t.recurring?`task:${t.id}:${t.date}`:`task:${t.id}`
+  const key=taskXpKey(t)
   toggleTask(t.id)
   if(!t.done)keepBriefly(t.id)
   if(!t.done&&t.skillIds?.length&&!earned(key))setXpFlash({id:t.id,amount:xpForDifficulty(t.difficulty)*xpMultiplier(data)*(t.skillIds?.length||1),gold:GOLD_BY_DIFFICULTY[t.difficulty??'moyen']*goldMultiplier(data)})
@@ -550,7 +555,7 @@ useEffect(() => {
  const postponeTask=(taskId:string)=>{setData(prev=>({...prev,tasks:prev.tasks.map(t=>t.id===taskId&&!t.recurring?{...t,date:tomorrowKey,dueDate:undefined}:t)}));keepBriefly(taskId)}
  const handleQuickAdd=(item:QuickAddPayload)=>{
   if(item.type==='task'&&item.together){void shared.addTask({title:item.title,due_date:item.date,difficulty:item.difficulty,skill_ids:item.skillIds})}
-  else if(item.type==='task')setData(prev=>({...prev,tasks:[...prev.tasks,{id:id(),title:item.title,date:item.date,recurring:item.recurring,category:item.category,done:false,skillIds:item.skillIds,difficulty:item.difficulty,createdOn:todayKey()}]}))
+  else if(item.type==='task')setData(prev=>({...prev,tasks:[...prev.tasks,{id:id(),title:item.title,date:item.date,recurring:item.recurring,monthDay:item.monthDay,category:item.category,done:false,skillIds:item.skillIds,difficulty:item.difficulty,createdOn:todayKey()}]}))
   else if(item.type==='habit')setData(prev=>({...prev,habits:[...prev.habits,{id:id(),title:item.title,period:item.period,category:item.category,skillIds:item.skillIds,difficulty:item.difficulty,days:item.days,createdOn:todayKey()}]}))
   else setData(prev=>({...prev,events:[...prev.events,{id:id(),title:item.title,date:item.date,time:item.time,endTime:item.endTime,category:item.category}]}))
   setQuickAdd(null)
@@ -679,7 +684,7 @@ useEffect(() => {
       <div className="list-card">{visibleTasks.length||sharedToday.length?<>{visibleTasks.map(t=><SwipeRow key={t.id} className={`${leaving.includes(t.id)&&!showDone?'is-leaving':''} ${!t.done&&pausedToday(t)?'is-paused':''}`} done={t.done} onComplete={()=>checkTask(t)} onPostpone={!t.recurring&&!t.done?()=>postponeTask(t.id):undefined} onExcuse={t.recurring&&!t.done&&(excusedToday(t.id)||!pausedToday(t))?()=>toggleExcuse(t.id):undefined} excused={excusedToday(t.id)} onEdit={!t.done?()=>openEdit('task',t):undefined} onDelete={()=>deleteItem('task',t.id)}>
        <div className="check-row">
         <RoundCheck done={t.done} label={`${t.done?'Rouvrir':'Terminer'} ${t.title}`} onToggle={()=>checkTask(t)}/>
-        <div className="row-copy"><span className={t.done?'is-done':''}>{t.title}</span><small>{t.category}{t.recurring?' · chaque jour':''}{subtaskCount(t)?` · ${subtaskCount(t)}`:''}{pausedTag(t,t.done)}</small></div>
+        <div className="row-copy"><span className={t.done?'is-done':''}>{t.title}</span><small>{t.category}{repeatTag(t)}{subtaskCount(t)?` · ${subtaskCount(t)}`:''}{pausedTag(t,t.done)}</small></div>
         {xpFlash?.id===t.id&&<span className="xp-flash">+{xpFlash.amount} XP{xpFlash.gold?` · +${xpFlash.gold} or`:''}</span>}
        </div>
       </SwipeRow>)}<SharedTaskRows shared={shared} today={todayKey()} mode="today" onEdit={openEditShared}/></>:<Empty message={orderedTodayTasks.length?'Toutes tes tâches du jour sont faites.':'Aucune tâche pour aujourd’hui.'}/>}</div>
@@ -733,7 +738,7 @@ useEffect(() => {
         <div className="check-row">
          <button type="button" className="drag-handle" data-no-swipe {...taskSort.handleProps(t.id,`Déplacer ${t.title}`)}><GripVertical size={18}/></button>
          <RoundCheck done={t.done} label={`${t.done?'Rouvrir':'Terminer'} ${t.title}`} onToggle={()=>checkTask(t)}/>
-         <div className="row-copy"><span className={t.done?'is-done':''}>{t.title}</span><small>{t.date===todayKey()?'Aujourd’hui':frDate(makeDate(t.date),{day:'numeric',month:'short'})}{t.recurring?' · chaque jour':''}{t.dueDate&&t.dueDate<t.date?' · en retard':''} · {xpMeta(t)||t.category}</small></div>
+         <div className="row-copy"><span className={t.done?'is-done':''}>{t.title}</span><small>{t.date===todayKey()?'Aujourd’hui':frDate(makeDate(t.date),{day:'numeric',month:'short'})}{repeatTag(t)}{t.dueDate&&t.dueDate<t.date?' · en retard':''} · {xpMeta(t)||t.category}</small></div>
          {xpFlash?.id===t.id&&<span className="xp-flash">+{xpFlash.amount} XP{xpFlash.gold?` · +${xpFlash.gold} or`:''}</span>}
          <button type="button" className="subtask-toggle" aria-label={`Afficher les sous-tâches de ${t.title}`} aria-expanded={expandedTaskId===t.id} onClick={()=>{setExpandedTaskId(expandedTaskId===t.id?null:t.id);setSubtaskDraft('')}}>{subtaskCount(t)&&<span>{subtaskCount(t)}</span>}<ChevronDown size={18} className={expandedTaskId===t.id?'is-flipped':undefined}/></button>
          <button type="button" className="small-icon" title="Modifier" aria-label={`Modifier ${t.title}`} onClick={()=>openEdit('task',t)}><Pencil size={16}/></button>
@@ -764,7 +769,7 @@ useEffect(() => {
        <div className="calendar-header"><h2>{frDate(visibleMonth,{month:'long',year:'numeric'})}</h2><div className="calendar-controls"><button type="button" onClick={()=>{const d=new Date();setVisibleMonth(new Date(d.getFullYear(),d.getMonth(),1));setSelectedDate(todayKey())}}>Aujourd’hui</button><button type="button" aria-label="Mois précédent" onClick={()=>setVisibleMonth(new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()-1,1))}><ChevronLeft size={18}/></button><button type="button" aria-label="Mois suivant" onClick={()=>setVisibleMonth(new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+1,1))}><ChevronRight size={18}/></button></div></div>
        <div className="settings-row compact"><span><strong>Afficher mes tâches</strong></span><button type="button" role="switch" className="switch" aria-checked={showCalendarTasks} aria-label="Afficher mes tâches sur le calendrier" onClick={()=>setShowCalendarTasks(v=>!v)}><span/></button></div>
        <div className="calendar-weekdays">{['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map(d=><span key={d}>{d}</span>)}</div>
-       <div className="calendar-days">{monthDays.map(d=>{const key=dateKey(d);const isCurrent=d.getMonth()===visibleMonth.getMonth();const dayEvents=data.events.filter(e=>eventOccursOn(e,key)).sort((a,b)=>a.time.localeCompare(b.time));const dayTasks=showCalendarTasks?data.tasks.filter(t=>t.date===key):[];const dayItems=[...dayEvents.map(ev=>({id:'event-'+ev.id,label:`${ev.time} ${ev.title}`,kind:ev.category==='Sport'?'sport':'event'})),...dayTasks.map(t=>({id:'task-'+t.id,label:`${t.done?'✓ ':''}${t.title}`,kind:'task'}))];return <button key={key} type="button" aria-label={`${frDate(d,{weekday:'long',day:'numeric',month:'long'})}, ${dayItems.length} élément(s)`} className={`calendar-day ${isCurrent?'':'outside'} ${key===todayKey()?'is-today':''} ${key===selectedDate?'is-selected':''}`} onClick={()=>{setSelectedDate(key);if(!isCurrent)setVisibleMonth(new Date(d.getFullYear(),d.getMonth(),1))}}><span className="day-number">{d.getDate()}</span><span className="day-items">{dayItems.slice(0,2).map(item=><span key={item.id} title={item.label} className={`cal-chip ${item.kind}`}>{item.label}</span>)}{dayItems.length>2&&<span className="cal-more">+{dayItems.length-2}</span>}</span></button>})}</div>
+       <div className="calendar-days">{monthDays.map(d=>{const key=dateKey(d);const isCurrent=d.getMonth()===visibleMonth.getMonth();const dayEvents=data.events.filter(e=>eventOccursOn(e,key)).sort((a,b)=>a.time.localeCompare(b.time));const dayTasks=showCalendarTasks?tasksOn(key):[];const dayItems=[...dayEvents.map(ev=>({id:'event-'+ev.id,label:`${ev.time} ${ev.title}`,kind:ev.category==='Sport'?'sport':'event'})),...dayTasks.map(t=>({id:'task-'+t.id,label:`${t.done&&t.date===key?'✓ ':''}${t.title}`,kind:'task'}))];return <button key={key} type="button" aria-label={`${frDate(d,{weekday:'long',day:'numeric',month:'long'})}, ${dayItems.length} élément(s)`} className={`calendar-day ${isCurrent?'':'outside'} ${key===todayKey()?'is-today':''} ${key===selectedDate?'is-selected':''}`} onClick={()=>{setSelectedDate(key);if(!isCurrent)setVisibleMonth(new Date(d.getFullYear(),d.getMonth(),1))}}><span className="day-number">{d.getDate()}</span><span className="day-items">{dayItems.slice(0,2).map(item=><span key={item.id} title={item.label} className={`cal-chip ${item.kind}`}>{item.label}</span>)}{dayItems.length>2&&<span className="cal-more">+{dayItems.length-2}</span>}</span></button>})}</div>
        <div className="calendar-legend"><span><i className="dot event"/> Activités</span>{showCalendarTasks&&<span><i className="dot task"/> Tâches</span>}</div>
       </section>
       <section className="panel selected-panel">
@@ -775,7 +780,7 @@ useEffect(() => {
         <button type="button" className="add-row" onClick={()=>openAdd('event',selectedDate)}><Plus size={16}/> Ajouter une activité</button>
        </div>
        {showCalendarTasks&&<div className="schedule-block"><div className="schedule-subtitle">Tâches</div>
-        {selectedCalendarTasks.map(t=><div className="event-row" key={t.id}><div className="row-copy"><span className={t.done?'is-done':''}>{t.title}</span><small>{t.done?'Terminée':t.category}</small></div></div>)}
+        {selectedCalendarTasks.map(t=><div className="event-row" key={t.id}><div className="row-copy"><span className={t.done&&t.date===selectedDate?'is-done':''}>{t.title}</span><small>{t.done&&t.date===selectedDate?'Terminée':t.category}{t.monthDay?` · ${monthDayLabel(t.monthDay)}`:''}</small></div></div>)}
         {selectedCalendarTasks.length===0&&<Empty message="Aucune tâche prévue."/>}
         <button type="button" className="add-row" onClick={()=>openAdd('task',selectedDate)}><Plus size={16}/> Planifier une tâche</button>
        </div>}
@@ -813,13 +818,13 @@ useEffect(() => {
    <label>Nom<input autoFocus maxLength={100} required placeholder={modal==='habit'?'Ex. : Méditer 10 minutes':modal==='task'?'Ex. : Préparer la présentation':'Ex. : Séance de sport'} value={formTitle} onChange={e=>{const value=e.target.value;setFormTitle(value);if((modal!=='event'||formEventXp)&&!editing&&!formSkillsTouched)setFormSkillIds(value.trim()?suggestSkills(value,formCategory,modal==='habit'||(modal==='event'&&formRepeatDays.length>0)?'habit':'task'):[])}}/></label>
    <label>Catégorie<select value={formCategory} onChange={e=>{const value=e.target.value;setFormCategory(value);if(modal!=='event'&&!editing&&!formSkillsTouched&&formTitle.trim())setFormSkillIds(suggestSkills(formTitle,value,modal==='habit'?'habit':'task'))}}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
    {modal==='habit'&&<label>Moment de la journée<select value={formPeriod} onChange={e=>setFormPeriod(e.target.value as Period)}>{periods.map(p=><option key={p.name}>{p.name}</option>)}</select></label>}
-   {modal==='task'&&shared.space&&<TogetherOption checked={formTogether} onChange={next=>{setFormTogether(next);if(next)setFormRecurring(false)}}/>}
-   {modal==='task'&&!formTogether&&<div className="settings-row boxed"><span><strong>Répéter tous les jours</strong><small>Une nouvelle validation chaque jour</small></span><button type="button" role="switch" className="switch" aria-checked={formRecurring} aria-label="Répéter tous les jours" onClick={()=>setFormRecurring(v=>!v)}><span/></button></div>}
+   {modal==='task'&&shared.space&&<TogetherOption checked={formTogether} onChange={next=>{setFormTogether(next);if(next){setFormRecurring(false);setFormMonthDay(null)}}}/>}
+   {modal==='task'&&!formTogether&&<RepeatPicker recurring={formRecurring} monthDay={formMonthDay} date={formDate} today={todayKey()} onChange={(r,m,d)=>{setFormRecurring(r);setFormMonthDay(m);if(d)setFormDate(d)}}/>}
    {modal==='habit'&&<div className="field"><span>Jours {formDays.length?`· ${daysLabel(formDays)}`:'· tous les jours'}</span><div className="day-picker">{WEEKDAYS.map(w=><button key={w.day} type="button" className="day-chip" aria-label={w.name} aria-pressed={isScheduledOn(formDays,w.day)} onClick={()=>setFormDays(days=>toggleWeekday(days,w.day))}>{w.letter}</button>)}</div><small className="settings-hint">Les jours non cochés sont des jours de repos : pas de pénalité.</small></div>}
    {modal!=='event'&&<div className="field"><span>Difficulté</span><div className="chips">{DIFFICULTIES.map(d=><button key={d.id} type="button" className="chip" aria-pressed={formDifficulty===d.id} onClick={()=>setFormDifficulty(d.id)}>{d.label} <small>{d.xp} XP</small></button>)}</div></div>}
    {modal!=='event'&&<SkillSelector value={formSkillIds} onChange={next=>{setFormSkillsTouched(true);setFormSkillIds(next)}} hint={!editing&&!formSkillsTouched?'Suggestion automatique d’après le nom.':undefined}/>}
-   {modal!=='habit'&&<label>Date<input type="date" required value={formDate} onChange={e=>setFormDate(e.target.value)}/></label>}
-   {modal==='task'&&!formRecurring&&formDate<=todayKey()&&<button type="button" className="chip postpone-chip" onClick={()=>setFormDate(tomorrowKey)}><ArrowRight size={15}/> Reporter à demain</button>}
+   {modal!=='habit'&&!(modal==='task'&&formRecurring)&&<label>{modal==='task'&&formMonthDay?'Prochaine fois':'Date'}<input type="date" required value={formDate} onChange={e=>{const v=e.target.value;setFormDate(v);if(modal==='task'&&formMonthDay&&v)setFormMonthDay(md=>md?monthDayFor(v,md):md)}}/></label>}
+   {modal==='task'&&!formRecurring&&!formMonthDay&&formDate<=todayKey()&&<button type="button" className="chip postpone-chip" onClick={()=>setFormDate(tomorrowKey)}><ArrowRight size={15}/> Reporter à demain</button>}
    {modal==='event'&&<>
     <div className="field-row"><label>Début<input type="time" required value={formTime} onChange={e=>setFormTime(e.target.value)}/></label><label>Fin<input type="time" required min={formTime} value={formEndTime} onChange={e=>setFormEndTime(e.target.value)}/></label></div>
     {formEndTime<=formTime&&<p role="alert" className="form-error">L’heure de fin doit être après l’heure de début.</p>}
