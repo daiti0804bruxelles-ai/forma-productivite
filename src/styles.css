@@ -289,7 +289,7 @@ svg { flex-shrink: 0; }
 .streak-lit .flame { animation: flicker 2.2s ease-in-out infinite; }
 .streak-lit .flame-core { animation: flicker-core 1.4s ease-in-out infinite; }
 .streak-lit .streak-flame::before { animation: glow 2.2s ease-in-out infinite; }
-.streak-lit .streak-count { color: var(--gold); }
+.streak-lit .streak-count { color: var(--text); }
 /* Série en danger : la flamme vacille, l'invitation à agir ressort. */
 .streak-risk .flame { animation: flicker 1.1s ease-in-out infinite; opacity: .8; }
 .streak-risk .streak-caption { color: var(--streak-warn); font-weight: 600; }
