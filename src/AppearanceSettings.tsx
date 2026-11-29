@@ -1,9 +1,9 @@
 import type { Appearance, TextSize, ThemeChoice } from './theme'
 
 const THEME_OPTIONS: { id: ThemeChoice; label: string; swatch: [string, string] }[] = [
-  { id: 'sombre', label: 'Prune nuit', swatch: ['#221A2E', '#F0A93A'] },
-  { id: 'clair', label: 'Prune pâle', swatch: ['#F3EFF6', '#E59A1C'] },
-  { id: 'rose', label: 'Rose doux', swatch: ['#EBCFD8', '#E9A13A'] },
+  { id: 'sombre', label: 'Sombre', swatch: ['#0B0B0D', '#1F6FEB'] },
+  { id: 'clair', label: 'Clair', swatch: ['#F2F2F5', '#1F6FEB'] },
+  { id: 'rose', label: 'Rose doux', swatch: ['#EBCFD8', '#A8336A'] },
 ]
 const SIZE_OPTIONS: { id: TextSize; label: string; sample: string }[] = [
   { id: 'standard', label: 'Standard', sample: '0.95rem' },

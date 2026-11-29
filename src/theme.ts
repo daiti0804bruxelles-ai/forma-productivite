@@ -10,7 +10,7 @@ export const DEFAULT_APPEARANCE: Appearance = { theme: 'sombre', textSize: 'stan
 const THEMES: readonly ThemeChoice[] = ['auto', 'clair', 'sombre', 'rose']
 const SIZES: readonly TextSize[] = ['standard', 'grande', 'tres']
 const STORAGE_KEY = 'forma-appearance'
-const THEME_COLORS: Record<ResolvedTheme, string> = { clair: '#F3EFF6', sombre: '#221A2E', rose: '#EBCFD8' }
+const THEME_COLORS: Record<ResolvedTheme, string> = { clair: '#F2F2F5', sombre: '#0B0B0D', rose: '#EBCFD8' }
 
 export function isAppearance(value: unknown): value is Appearance {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
