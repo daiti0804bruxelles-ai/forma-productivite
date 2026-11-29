@@ -266,7 +266,9 @@ svg { flex-shrink: 0; }
 .empty { padding: 18px 16px; color: var(--text-2); font-size: var(--fs-md); }
 
 /* ───────────── Aujourd'hui ───────────── */
-.today { display: grid; gap: 22px; }
+.today { display: grid; gap: 32px; }
+/* Le titre et le bloc du jour forment un tout : plus serrés que les sections entre elles. */
+.today > .today-head + * { margin-top: -14px; }
 .today-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
 .today-date { color: var(--text-2); font-size: var(--fs-md); font-weight: 500; margin-bottom: 4px; }
 .today-date::first-letter { text-transform: uppercase; }
@@ -320,7 +322,10 @@ svg { flex-shrink: 0; }
 .day-progress-label { display: flex; justify-content: space-between; color: var(--text-2); font-size: var(--fs-md); font-weight: 500; }
 
 /* ───────────── Listes ───────────── */
-.list-section { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.list-section { display: grid; gap: 8px; align-content: start; min-width: 0; }
+/* Section vide : une simple ligne sous le titre, pas une carte vide. */
+.list-card:has(> .empty:only-child) { background: none; box-shadow: none; border-radius: 0; }
+.list-card > .empty:only-child { padding: 0; font-size: var(--fs-sm); }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
 .section-head h2 { display: flex; align-items: center; gap: 8px; font-size: var(--fs-xl); font-weight: 700; letter-spacing: -.01em; }
 .section-head small { color: var(--text-2); font-size: var(--fs-sm); }
@@ -539,8 +544,8 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .player { display: grid; gap: 14px; padding: 16px; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
 .player-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .player-xp { display: grid; justify-items: end; flex-shrink: 0; line-height: 1.1; text-align: right; }
-.player-xp strong { color: var(--accent); font-size: var(--fs-xl); font-weight: 800; font-variant-numeric: lining-nums tabular-nums; }
-.player-xp small { color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
+.player-xp strong { color: var(--accent); font-size: var(--fs-md); font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
+.player-xp small { color: var(--text-2); font-size: var(--fs-xs); font-weight: 500; }
 .player-xp.is-zero strong { color: var(--text-2); }
 .gauge { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .gauge-label { font-family: var(--font-sc); font-size: var(--fs-sm); font-weight: 700; color: var(--text-2); }
@@ -560,7 +565,7 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 @media (min-width: 1100px) {
   /* Aujourd'hui : tout ce qui est en haut (titre, alerte, progression, objectif) sur toute la largeur,
      puis deux colonnes : Programme + Tâches à gauche, Habitudes à droite. */
-  .today { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; row-gap: 22px; align-items: start; grid-auto-flow: row dense; }
+  .today { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; row-gap: 32px; align-items: start; grid-auto-flow: row dense; }
   .today > * { grid-column: 1 / -1; }
   .today-events, .today-tasks { grid-column: 1; }
   .today-habits { grid-column: 2; grid-row: span 2; }
