@@ -50,7 +50,7 @@ export default function SwipeRow({ children, onComplete, onDelete, onPostpone, o
     setIsOpen(target !== 0)
   }
   const close = () => settle(0)
-  useEffect(() => () => spring.current?.stop(), [])
+  useEffect(() => () => { spring.current?.stop() }, [])
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!max || (e.pointerType === 'mouse' && e.button !== 0)) return
