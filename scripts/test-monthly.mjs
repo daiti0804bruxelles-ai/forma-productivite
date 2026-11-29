@@ -7,7 +7,9 @@ const load = async entry => {
   return import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'))
 }
 const { nextMonthly, nextMonthlyAfter, occursMonthly, dayInMonth, taskXpKey, monthDayFor, validMonthDay } = await load('src/monthly.ts')
-const { rollOverTasks } = await load('src/xpSchedule.ts')
+const { rollOverTasks, eventOccursOn } = await load('src/xpSchedule.ts')
+const { dueReminders } = await load('supabase/functions/notifications/reminders.ts')
+const { summarize } = await load('supabase/functions/widget/summary.ts')
 const { parseQuickText } = await load('src/quickParse.ts')
 
 // Dates
@@ -49,6 +51,16 @@ assert.equal(rollOverTasks(after, '2026-12-04'), after, 'idempotent')
 const away = rollOverTasks({ habits: [], completedHabits: {}, lastPenaltyCheckDate: '2026-12-01', tasks: [{ id: 'g', date: '2026-08-01', dueDate: '2026-08-01', done: true, monthDay: 1 }] }, '2026-12-20')
 assert.equal(away.tasks[0].date, '2027-01-01')
 
+// Activités mensuelles (calendrier, pénalités, notifications, widget)
+const rdv = { id: 'rdv', title: 'Point compta', date: '2026-11-30', time: '10:00', monthDay: -1, skillIds, createdOn: '2026-11-29' }
+assert.deepEqual(['2026-11-30', '2026-12-31', '2027-02-28', '2026-12-30', '2026-11-29'].map(d => eventOccursOn(rdv, d)), [true, true, true, false, false])
+assert.equal(eventOccursOn({ ...rdv, monthDay: 1, date: '2026-12-01' }, '2027-01-01'), true)
+const missed = rollOverTasks({ habits: [], tasks: [], events: [rdv], completedHabits: {}, lastPenaltyCheckDate: '2026-12-30' }, '2027-01-01')
+assert.deepEqual(missed.xpLedger.events.map(e => e.key), ['missed-event:rdv:2026-12-31'], 'oubliée le 31 décembre seulement')
+assert.ok(dueReminders({ events: [rdv] }, '2026-12-31', '09:50').some(r => r.dedupeKey === 'event:rdv:2026-12-31'), 'notification avant l’activité mensuelle')
+assert.equal(dueReminders({ events: [rdv] }, '2026-12-30', '09:50').length, 0)
+assert.equal(summarize({ events: [rdv] }, '2026-12-31', '08:00').remaining[0]?.title, 'Point compta', 'widget')
+
 // Ajout rapide
 const p = t => parseQuickText(t, '2026-11-29')
 let r = p('Payer le loyer le 1er de chaque mois'); assert.deepEqual([r.title, r.monthDay, r.date], ['Payer le loyer', 1, undefined])
@@ -61,4 +73,4 @@ r = p('Faire le point chaque mois'); assert.deepEqual([r.title, r.monthDay], ['F
 r = p('Payer le loyer le 1er'); assert.equal(r.monthDay, undefined, 'une date simple reste une date'); assert.equal(r.date, '2026-12-01')
 r = p('Bilan de fin de mois'); assert.equal(r.monthDay, undefined, 'sans « chaque », pas de répétition')
 
-console.log('Tests tâches mensuelles réussis : 1er, dernier jour, jour précis, retard, mois suivant, ajout rapide.')
+console.log('Tests tâches et activités mensuelles réussis : 1er, dernier jour, jour précis, retard, mois suivant, notifications, widget, ajout rapide.')
