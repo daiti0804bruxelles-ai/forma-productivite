@@ -1,5 +1,5 @@
 /**
- * Ajout rapide malin : lit la phrase tapée et en extrait le jour, l'heure et « tous les jours ».
+ * Ajout rapide malin : lit la phrase tapée et en extrait le jour, l'heure « tous les jours » et « chaque mois ».
  * Ex. « Appeler le comptable demain 14h » → titre « Appeler le comptable », date = demain, heure 14:00.
  * Les mots reconnus sont retirés du titre. Rien n'est deviné en dehors de ces expressions précises.
  */
@@ -8,6 +8,7 @@ export type QuickParse = {
   date?: string // AAAA-MM-JJ
   time?: string // HH:MM
   everyDay?: boolean
+  monthDay?: number // tâche mensuelle : 1-31 ou -1 (dernier jour)
   labels: string[] // ce que Forma a compris, pour l'afficher
 }
 
@@ -34,13 +35,31 @@ export function parseQuickText(text: string, today: string): QuickParse {
 
   if (take(/\s(tous les jours|chaque jour|quotidien(ne)?)(?=\s)/)) { result.everyDay = true; labels.push('Tous les jours') }
 
-  const time = take(/\s(?:a\s+)?([01]?\d|2[0-3])\s?(?:h|:)\s?([0-5]\d)?(?=\s)/)
+  // Chaque mois : « le 1er de chaque mois », « chaque fin de mois », « le 15 de chaque mois », « tous les mois »…
+  const N = '([12]?\\d|3[01])(?:er)?'
+  const monthly: [RegExp, (m: RegExpMatchArray) => number][] = [
+    [/\s(?:chaque|tous les)\s+(?:debut|1er|premier)s?\s+(?:jour\s+)?(?:du\s+|de\s+)?mois(?=\s)/, () => 1],
+    [/\s(?:le\s+)?(?:1er|premier)\s+(?:jour\s+)?de\s+chaque\s+mois(?=\s)/, () => 1],
+    [/\s(?:(?:chaque|toutes\s+les)\s+fins?\s+de\s+mois|(?:a\s+la\s+)?fin\s+de\s+chaque\s+mois)(?=\s)/, () => -1],
+    [/\s(?:chaque|tous les)\s+derniers?\s+jours?\s+du\s+mois(?=\s)/, () => -1],
+    [/\s(?:le\s+)?dernier\s+jour\s+de\s+chaque\s+mois(?=\s)/, () => -1],
+    [new RegExp(`\\s(?:le\\s+)?${N}\\s+de\\s+chaque\\s+mois(?=\\s)`), m => Number(m[1])],
+    [new RegExp(`\\s(?:chaque|tous les)\\s+${N}\\s+du\\s+mois(?=\\s)`), m => Number(m[1])],
+    [new RegExp(`\\s(?:chaque|tous les)\\s+mois\\s+le\\s+${N}(?=\\s)`), m => Number(m[1])],
+    [/\s(?:chaque|tous les)\s+mois(?=\s)/, () => toDate(today).getDate()],
+  ]
+  for (const [pattern, value] of monthly) {
+    const m = take(pattern)
+    if (m) { result.monthDay = value(m); labels.push(result.monthDay === -1 ? 'Chaque fin de mois' : result.monthDay === 1 ? 'Chaque 1er du mois' : `Chaque mois le ${result.monthDay}`); break }
+  }
+
+  const time = result.monthDay ? null : take(/\s(?:a\s+)?([01]?\d|2[0-3])\s?(?:h|:)\s?([0-5]\d)?(?=\s)/)
   if (time) {
     result.time = `${time[1].padStart(2, '0')}:${time[2] ?? '00'}`
     labels.push(result.time.replace(':', 'h'))
   }
 
-  if (!result.everyDay) {
+  if (!result.everyDay && !result.monthDay) {
     let date: string | undefined
     if (take(/\s(apres[- ]demain)(?=\s)/)) date = addDays(today, 2)
     else if (take(/\s(demain)(?=\s)/)) date = addDays(today, 1)

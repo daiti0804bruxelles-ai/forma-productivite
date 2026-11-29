@@ -8,11 +8,12 @@ import type { SkillId } from './skillsCatalog'
 import { DIFFICULTIES, type Difficulty } from './xpEngine'
 import { WEEKDAYS, toggleWeekday, isScheduledOn } from './weekdays'
 import { parseQuickText } from './quickParse'
+import { monthDayLabel, nextMonthly } from './monthly'
 
 export type QuickAddType = 'task' | 'habit' | 'event'
 type Period = 'Matin' | 'Après-midi' | 'Soir'
 export type QuickAddPayload =
-  | { type: 'task'; title: string; category: string; date: string; recurring: boolean; difficulty: Difficulty; skillIds: SkillId[]; together?: boolean }
+  | { type: 'task'; title: string; category: string; date: string; recurring: boolean; monthDay?: number; difficulty: Difficulty; skillIds: SkillId[]; together?: boolean }
   | { type: 'habit'; title: string; category: string; period: Period; difficulty: Difficulty; skillIds: SkillId[]; days?: number[] }
   | { type: 'event'; title: string; category: string; date: string; time: string; endTime: string }
 
@@ -44,6 +45,7 @@ export default function QuickAdd({ initialType, today, tomorrow, categories, onC
   const [date, setDate] = useState(today)
   const [pickDate, setPickDate] = useState(false)
   const [everyDay, setEveryDay] = useState(false)
+  const [monthDay, setMonthDay] = useState<number | null>(null)
   const [period, setPeriod] = useState<Period>('Matin')
   const [time, setTime] = useState('09:00')
   const [endTime, setEndTime] = useState('10:00')
@@ -55,7 +57,7 @@ export default function QuickAdd({ initialType, today, tomorrow, categories, onC
   const [autoEvent, setAutoEvent] = useState(false)
   // Ajout malin : « demain », « lundi », « le 15 », « tous les jours », « 14h »… règlent les champs tout seuls.
   const parsed = useMemo(() => type === 'habit' || ignoreParse ? null : parseQuickText(title, today), [title, today, type, ignoreParse])
-  const parsedKey = parsed ? `${parsed.date ?? ''}|${parsed.time ?? ''}|${parsed.everyDay ? 1 : 0}` : ''
+  const parsedKey = parsed ? `${parsed.date ?? ''}|${parsed.time ?? ''}|${parsed.everyDay ? 1 : 0}|${parsed.monthDay ?? ''}` : ''
   useEffect(() => {
     if (!parsed || !parsed.labels.length) return
     if (parsed.time) {
@@ -64,12 +66,13 @@ export default function QuickAdd({ initialType, today, tomorrow, categories, onC
       setEndTime(h >= 23 ? '23:59' : `${String(h + 1).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
     }
     if (parsed.everyDay && !parsed.time) { setEveryDay(true); setPickDate(false); setDate(today) }
-    if (parsed.date) { setDate(parsed.date); setPickDate(false); setEveryDay(false) }
+    if (parsed.date) { setDate(parsed.date); setPickDate(false); setEveryDay(false); setMonthDay(null) }
+    if (parsed.monthDay) { setType('task'); setMonthDay(parsed.monthDay); setEveryDay(false); setPickDate(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parsedKey])
   const cleanTitle = parsed?.labels.length ? parsed.title : title.trim()
   const ignore = () => {
-    setIgnoreParse(true); setDate(today); setEveryDay(false); setPickDate(false)
+    setIgnoreParse(true); setDate(today); setEveryDay(false); setMonthDay(null); setPickDate(false)
     if (autoEvent) { setType(initialType); setAutoEvent(false) }
   }
 
@@ -85,23 +88,25 @@ export default function QuickAdd({ initialType, today, tomorrow, categories, onC
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  const repeats = everyDay || Boolean(monthDay && type === 'task')
   const invalidTime = type === 'event' && endTime <= time
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const clean = cleanTitle
     if (!clean || invalidTime) return
-    if (type === 'task') onSubmit({ type, title: clean, category, date: everyDay ? today : date, recurring: everyDay && !together, difficulty, skillIds: skills, together: canShare && together ? true : undefined })
+    const monthly = type === 'task' && monthDay && !together ? monthDay : undefined
+    if (type === 'task') onSubmit({ type, title: clean, category, date: everyDay ? today : monthly ? nextMonthly(monthly, today) : date, recurring: everyDay && !together, monthDay: monthly, difficulty, skillIds: skills, together: canShare && together ? true : undefined })
     else if (type === 'habit') onSubmit({ type, title: clean, category, period, difficulty, skillIds: skills, days: days.length ? days : undefined })
     else onSubmit({ type, title: clean, category, date, time, endTime })
   }
-  const chooseDay = (value: string) => { setDate(value); setPickDate(false); setEveryDay(false) }
+  const chooseDay = (value: string) => { setDate(value); setPickDate(false); setEveryDay(false); setMonthDay(null) }
 
   return <div className="sheet-backdrop" onMouseDown={onClose}>
     <form className="sheet" role="dialog" aria-modal="true" aria-label="Ajout rapide" onSubmit={submit} onMouseDown={e => e.stopPropagation()}>
       <div className="sheet-grabber" aria-hidden="true" />
       <div className="sheet-head">
         <div className="segmented" role="tablist" aria-label="Type d'élément">
-          {TYPES.map(t => <button key={t.id} type="button" role="tab" aria-selected={type === t.id} onClick={() => { setType(t.id); setAutoEvent(false); if (t.id !== 'task') setEveryDay(false) }}>{t.label}</button>)}
+          {TYPES.map(t => <button key={t.id} type="button" role="tab" aria-selected={type === t.id} onClick={() => { setType(t.id); setAutoEvent(false); if (t.id !== 'task') { setEveryDay(false); setMonthDay(null) } }}>{t.label}</button>)}
         </div>
         <button type="button" className="icon-button" aria-label="Fermer" onClick={onClose}><X size={20} /></button>
       </div>
@@ -127,16 +132,29 @@ export default function QuickAdd({ initialType, today, tomorrow, categories, onC
       </> : <div className="field">
         <span>Quand</span>
         <div className="chips">
-          <Chip selected={!everyDay && !pickDate && date === today} onClick={() => chooseDay(today)}>Aujourd’hui</Chip>
-          <Chip selected={!everyDay && !pickDate && date === tomorrow} onClick={() => chooseDay(tomorrow)}>Demain</Chip>
-          {type === 'task' && !together && <Chip selected={everyDay} onClick={() => { setEveryDay(true); setPickDate(false); setDate(today) }}>Tous les jours</Chip>}
-          <Chip selected={!everyDay && (pickDate || (date !== today && date !== tomorrow))} onClick={() => { setPickDate(true); setEveryDay(false) }}>Autre date</Chip>
+          <Chip selected={!repeats && !pickDate && date === today} onClick={() => chooseDay(today)}>Aujourd’hui</Chip>
+          <Chip selected={!repeats && !pickDate && date === tomorrow} onClick={() => chooseDay(tomorrow)}>Demain</Chip>
+          {type === 'task' && !together && <Chip selected={everyDay} onClick={() => { setEveryDay(true); setMonthDay(null); setPickDate(false); setDate(today) }}>Tous les jours</Chip>}
+          {type === 'task' && !together && <Chip selected={Boolean(monthDay)} onClick={() => { setMonthDay(m => m ?? 1); setEveryDay(false); setPickDate(false) }}>Chaque mois</Chip>}
+          <Chip selected={!repeats && (pickDate || (date !== today && date !== tomorrow))} onClick={() => { setPickDate(true); setEveryDay(false); setMonthDay(null) }}>Autre date</Chip>
         </div>
+        {type === 'task' && monthDay && !together && <>
+          <div className="chips repeat-month">
+            <Chip selected={monthDay === 1} onClick={() => setMonthDay(1)}>1er</Chip>
+            {monthDay > 1 && <Chip selected onClick={() => setMonthDay(monthDay)}>{`Le ${monthDay}`}</Chip>}
+            <Chip selected={monthDay === -1} onClick={() => setMonthDay(-1)}>Dernier jour</Chip>
+            <select className="chip month-day-select" aria-label="Autre jour du mois" value="" onChange={e => { if (e.target.value) setMonthDay(Number(e.target.value)) }}>
+              <option value="">Autre jour…</option>
+              {Array.from({ length: 31 }, (_, i) => i + 1).map(d => <option key={d} value={d}>Le {d}</option>)}
+            </select>
+          </div>
+          <p className="settings-hint">Revient {monthDayLabel(monthDay).startsWith('le ') ? monthDayLabel(monthDay) : `le ${monthDayLabel(monthDay)}`} · prochaine fois : {new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(nextMonthly(monthDay, today) + 'T12:00'))}.</p>
+        </>}
         {type === 'task' && everyDay && <p className="settings-hint">Revient chaque jour · −1,5 XP les jours où elle n’est pas faite.</p>}
-        {!everyDay && (pickDate || (date !== today && date !== tomorrow)) && <input type="date" required aria-label="Date" value={date} onChange={e => setDate(e.target.value)} />}
+        {!repeats && (pickDate || (date !== today && date !== tomorrow)) && <input type="date" required aria-label="Date" value={date} onChange={e => setDate(e.target.value)} />}
       </div>}
 
-      {type === 'task' && canShare && <TogetherOption checked={together} onChange={next => { setTogether(next); if (next) setEveryDay(false) }} />}
+      {type === 'task' && canShare && <TogetherOption checked={together} onChange={next => { setTogether(next); if (next) { setEveryDay(false); setMonthDay(null) } }} />}
       {type === 'event' && <div className="field-row">
         <label className="field"><span>Début</span><input type="time" required value={time} onChange={e => setTime(e.target.value)} /></label>
         <label className="field"><span>Fin</span><input type="time" required value={endTime} onChange={e => setEndTime(e.target.value)} /></label>

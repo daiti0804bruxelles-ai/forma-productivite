@@ -7,7 +7,7 @@ export type NotificationPrefs = { beforeEvent?: boolean; evening?: boolean; morn
 type Item = { id: string; title: string; skillIds?: string[] }
 type Habit = Item & { days?: number[]; createdOn?: string }
 type Task = Item & { date: string; done: boolean; recurring?: boolean }
-type Event = Item & { date: string; time: string; repeatDays?: number[] }
+type Event = Item & { date: string; time: string; repeatDays?: number[]; monthDay?: number }
 type GoalLike = { id: string; title: string; kind: string; completedOn?: string; ratings?: Record<string, number>; reminder?: { every: 'week'; weekday: number } | { every: 'month'; day: number } }
 export type FormaData = {
   habits?: Habit[]; tasks?: Task[]; events?: Event[]
@@ -22,7 +22,8 @@ export const DEFAULT_PREFS: Required<NotificationPrefs> = { beforeEvent: true, e
 
 const minutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
 const weekday = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay() }
-const occursOn = (e: Event, day: string) => e.date === day || (day > e.date && Array.isArray(e.repeatDays) && e.repeatDays.includes(weekday(day)))
+const monthHit = (monthDay: number, day: string) => { const [y, m, d] = day.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).getUTCDate(); return d === (monthDay === -1 ? last : Math.min(monthDay, last)) }
+const occursOn = (e: Event, day: string) => e.date === day || (day > e.date && (e.monthDay ? monthHit(e.monthDay, day) : Array.isArray(e.repeatDays) && e.repeatDays.includes(weekday(day))))
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 /** Date (AAAA-MM-JJ) et heure (HH:MM) locales dans un fuseau donné. */
