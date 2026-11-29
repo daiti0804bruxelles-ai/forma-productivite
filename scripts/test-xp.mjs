@@ -11,7 +11,7 @@ const bundle = await build({
   logLevel: 'silent',
 })
 const url = 'data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64')
-const { awardXp, penalizeXp, skillProgress, domainProgress, isValidXpLedger, awardCompletedGoals, totalXpForLevel, progressFromEvents, rankFor, nextRank, xpForDifficulty } = await import(url)
+const { awardXp, penalizeXp, skillProgress, domainProgress, isValidXpLedger, awardCompletedGoals, totalXpForLevel, progressFromEvents, rankFor, nextRank, xpForDifficulty, playerProgress, xpOnDay } = await import(url)
 const skill = 'consistency'
 let ledger = awardXp(undefined, 'habit:h1:2026-11-01', 'habit', [skill], 10)
 assert.equal(ledger.events.length, 1)
@@ -71,4 +71,14 @@ assert.equal(nextRank(12).name, 'Confirmé')
 assert.equal(xpForDifficulty('facile'), 5)
 assert.equal(xpForDifficulty(undefined), 10)
 assert.equal(xpForDifficulty('epique'), 40)
+// Niveau du personnage : toute l'XP, une action à 2 compétences compte double ; XP du jour pénalités déduites
+const player = { events: [
+  { key: 'a', source: 'habit', at: '2026-11-01T09:00:00.000Z', skillIds: ['reading', 'consistency'], amountPerSkill: 20 },
+  { key: 'b', source: 'task', at: '2026-11-02T09:00:00.000Z', skillIds: ['finance'], amountPerSkill: 15 },
+  { key: 'c', source: 'penalty', at: '2026-11-02T20:00:00.000Z', skillIds: ['finance'], amountPerSkill: -5 },
+] }
+assert.deepEqual(playerProgress(player), { xp: 50, level: 2, current: 0, required: 75 })
+assert.deepEqual(playerProgress(undefined), { xp: 0, level: 1, current: 0, required: 50 })
+assert.equal(xpOnDay(player, '2026-11-02', iso => iso.slice(0, 10)), 10)
+assert.equal(xpOnDay(player, '2026-11-03', iso => iso.slice(0, 10)), 0)
 console.log('Tests XP réussis : gains, doublons, pénalités, protection des niveaux et validation.')
