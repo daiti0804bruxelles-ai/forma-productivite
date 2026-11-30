@@ -6,6 +6,10 @@
 @font-face { font-family: 'Alegreya Sans SC'; src: url('/fonts/AlegreyaSansSC-Medium.woff') format('woff'); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Alegreya Sans SC'; src: url('/fonts/AlegreyaSansSC-Bold.woff') format('woff'); font-weight: 700; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Alegreya Sans SC'; src: url('/fonts/AlegreyaSansSC-ExtraBold.woff') format('woff'); font-weight: 800; font-style: normal; font-display: swap; }
+/* L'esperluette des petites capitales est un « Et » calligraphique peu lisible : dans les titres, « & » vient de la police normale. */
+@font-face { font-family: 'Forma Amp'; src: url('/fonts/AlegreyaSans-Medium.woff') format('woff'); font-weight: 500; unicode-range: U+0026; font-display: swap; }
+@font-face { font-family: 'Forma Amp'; src: url('/fonts/AlegreyaSans-Bold.woff') format('woff'); font-weight: 700; unicode-range: U+0026; font-display: swap; }
+@font-face { font-family: 'Forma Amp'; src: url('/fonts/AlegreyaSans-ExtraBold.woff') format('woff'); font-weight: 800; unicode-range: U+0026; font-display: swap; }
 @import 'tailwindcss';
 
 /* ───────────── Thèmes : journal de quêtes ─────────────
@@ -15,7 +19,7 @@
 :root {
   /* Typographie : 7 tailles nommées par rôle (Alegreya Sans a un œil plus petit qu'Inter, d'où des tailles un cran au-dessus). */
   --font: 'Alegreya Sans', -apple-system, system-ui, sans-serif;
-  --font-sc: 'Alegreya Sans SC', 'Alegreya Sans', -apple-system, system-ui, sans-serif;
+  --font-sc: 'Forma Amp', 'Alegreya Sans SC', 'Alegreya Sans', -apple-system, system-ui, sans-serif;
   --fs-xs: .8125rem;   /* badges, onglets, axes */
   --fs-sm: .9375rem;   /* méta, sous-titres de ligne */
   --fs-md: 1.0625rem;  /* texte courant, lignes, boutons */
