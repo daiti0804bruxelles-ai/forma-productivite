@@ -15,3 +15,8 @@ FIRST VIEWPORT : date, titre « Aujourd'hui », bloc personnage (niveau dans un 
 FORM : direction C « Journal de quêtes », choisie par l'utilisateur parmi trois aperçus (A Carte joueur, B Arcade). seed: none (pinned)
 
 FINISH : unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Motion
+- Moment signé : valider un élément. La case se remplit depuis ses bords (~150 ms), puis le segment correspondant de la jauge du jour se remplit de gauche à droite (départ +100 ms, ~400 ms), et l'XP du jour compte jusqu'à sa nouvelle valeur (~250 ms) en se soulevant à peine. Décocher vide plus vite que cocher.
+- Rien ne s'anime au chargement de la page ; seules les transitions d'état bougent.
+- Moins d'animations (réglage de l'appli ou du système) : aucun mouvement, mais les changements de couleur et d'opacité restent en fondu de 150 ms pour que l'état reste lisible.

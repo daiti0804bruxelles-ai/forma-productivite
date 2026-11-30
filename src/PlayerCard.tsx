@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { xpOnDay, type XpLedger } from './xpEngine'
 import { dayKeyOf } from './timeZone'
 
@@ -14,18 +14,47 @@ type Props = {
   status?: ReactNode
 }
 
+const reducedMotion = () =>
+  document.documentElement.dataset.motion === 'reduce' || Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+
+/** Compte jusqu'à la nouvelle valeur quand elle change (jamais au premier affichage). */
+function useCountUp(value: number, duration = 450) {
+  const [shown, setShown] = useState(value)
+  const from = useRef(value)
+  useEffect(() => {
+    const start = from.current
+    from.current = value
+    if (start === value || reducedMotion()) { setShown(value); return }
+    let raf = 0
+    const t0 = performance.now()
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / duration)
+      const eased = 1 - Math.pow(2, -10 * k)
+      setShown(Math.round(start + (value - start) * (k === 1 ? 1 : eased)))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, duration])
+  return shown
+}
+
 /** Au-delà, la jauge du jour devient continue : trop de segments ne se lisent plus. */
 const MAX_SEGMENTS = 12
 
 /** Haut de la page Aujourd'hui : série, XP gagnée aujourd'hui et jauge du jour (un segment par élément). */
 export default function PlayerCard({ ledger, today, showXp, streak, day, status }: Props) {
   const gainedToday = showXp ? xpOnDay(ledger, today, dayKeyOf) : 0
+  const shownXp = useCountUp(gainedToday)
+  const prevXp = useRef(gainedToday)
+  const [bump, setBump] = useState(0)
+  useEffect(() => { if (gainedToday > prevXp.current) setBump(b => b + 1); prevXp.current = gainedToday }, [gainedToday])
 
   return <section className="player" aria-label="Ta journée">
     {(streak || showXp) && <div className="player-top">
       {streak}
       {showXp && <span className={`player-xp ${gainedToday > 0 ? '' : 'is-zero'}`}>
-        <strong>{gainedToday > 0 ? `+${gainedToday}` : '0'}</strong> <small>XP aujourd’hui</small>
+        <strong key={bump} className={bump ? 'is-bumping' : ''}>{shownXp > 0 ? `+${shownXp}` : '0'}</strong> <small>XP aujourd’hui</small>
       </span>}
     </div>}
     {day && <div className="gauge gauge-day">
