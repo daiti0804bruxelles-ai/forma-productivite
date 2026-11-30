@@ -13,12 +13,12 @@ const API = ${JSON.stringify(apiUrl)}
 const APP = ${JSON.stringify(appUrl)}
 
 const C = {
-  bg: Color.dynamic(new Color('#FFFFFF'), new Color('#1C1C1E')),
+  bg: Color.dynamic(new Color('#FFFFFF'), new Color('#161618')),
   text: Color.dynamic(new Color('#1C1C1E'), new Color('#F5F5F7')),
   sub: Color.dynamic(new Color('#8A8A8E'), new Color('#8E8E93')),
   faint: Color.dynamic(new Color('#C7C7CC'), new Color('#48484A')),
   track: Color.dynamic(new Color('#EDEDF0'), new Color('#2C2C2E')),
-  accent: Color.dynamic(new Color('#7C5CFA'), new Color('#A78BFA')),
+  accent: Color.dynamic(new Color('#0A5BD6'), new Color('#5AA9FF')),
   flame: new Color('#FF9F0A'),
   danger: Color.dynamic(new Color('#E0453B'), new Color('#FF6B61')),
 }
