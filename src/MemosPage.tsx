@@ -101,7 +101,7 @@ export default function MemosPage({ memos, now, onChange }: { memos: Memo[]; now
     </button>
   </SwipeRow>
   return <section>
-    <div className="page-intro"><div><h1>À ne pas oublier</h1></div><button type="button" className="primary-btn" onClick={() => setEditing('new')}><Plus size={18} /> Nouveau</button></div>
+    <div className="page-intro"><div><h1>À ne pas oublier</h1></div><button type="button" className="primary-btn" onClick={() => setEditing('new')}><Plus size={18} /> Nouveau</button></div>
     <form className="list-card memo-capture memo-capture-page" onSubmit={capture}>
       <input value={quick} maxLength={240} onChange={e => setQuick(e.target.value)} placeholder="Note-le ici, même sans date…" aria-label="Noter une chose à ne pas oublier" enterKeyHint="done" />
       {quick.trim() && <button type="submit" className="icon-button" aria-label="Ajouter"><Plus size={18} /></button>}
