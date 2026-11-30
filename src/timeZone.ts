@@ -27,6 +27,8 @@ export function dateKeyInZone(date: Date, zone: string | undefined) {
 
 /** Jour en cours (AAAA-MM-JJ) selon le fuseau de référence. */
 export const currentDayKey = () => dateKeyInZone(new Date(), referenceZone)
+/** Jour (AAAA-MM-JJ) d'un horodatage ISO, selon le fuseau de référence. */
+export const dayKeyOf = (iso: string) => dateKeyInZone(new Date(iso), referenceZone)
 
 export function timeInZone(zone: string | undefined, date = new Date()) {
   return new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(date)

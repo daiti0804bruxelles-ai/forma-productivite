@@ -86,6 +86,11 @@ export function progressFromEvents(events: readonly { amountPerSkill: number }[]
   return { xp, level: highestLevel, current: xp - base, required: xpToNextLevel(highestLevel) }
 }
 
+/** XP nette gagnée un jour donné (pénalités déduites). */
+export function xpOnDay(ledger: XpLedger | undefined, day: string, dayOf: (iso: string) => string) {
+  return (ledger?.events ?? []).filter(event => dayOf(event.at) === day).reduce((sum, event) => sum + event.amountPerSkill * event.skillIds.length, 0)
+}
+
 export function skillProgress(ledger: XpLedger | undefined, skillId: SkillId): XpProgress {
   return progressFromEvents((ledger?.events ?? []).filter(event => event.skillIds.includes(skillId)))
 }

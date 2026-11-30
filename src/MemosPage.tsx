@@ -101,14 +101,14 @@ export default function MemosPage({ memos, now, onChange }: { memos: Memo[]; now
     </button>
   </SwipeRow>
   return <section>
-    <div className="page-intro"><div><h1>À ne pas oublier</h1></div><button type="button" className="primary-btn" onClick={() => setEditing('new')}><Plus size={18} /> Nouveau</button></div>
+    <div className="page-intro"><div><h1>À ne pas oublier</h1></div><button type="button" className="primary-btn" onClick={() => setEditing('new')}><Plus size={18} /> Nouveau</button></div>
     <form className="list-card memo-capture memo-capture-page" onSubmit={capture}>
       <input value={quick} maxLength={240} onChange={e => setQuick(e.target.value)} placeholder="Note-le ici, même sans date…" aria-label="Noter une chose à ne pas oublier" enterKeyHint="done" />
       {quick.trim() && <button type="submit" className="icon-button" aria-label="Ajouter"><Plus size={18} /></button>}
     </form>
     {pending.length > 0 && <section className="goal-section"><h2 className="goal-section-title">En attente</h2><div className="list-card">{pending.map(row)}</div></section>}
     {open.length ? <section className="goal-section">{pending.length > 0 && <h2 className="goal-section-title">Avec une date</h2>}<div className="list-card">{open.map(row)}</div></section>
-      : pending.length ? null : <button type="button" className="goal-empty" onClick={() => setEditing('new')}><strong>Rien à oublier pour l’instant</strong><small>« Payer le loyer », « Renouveler le visa »… avec une date et une heure.</small></button>}
+      : pending.length ? null : <button type="button" className="goal-empty" onClick={() => setEditing('new')}><strong>Rien à oublier pour l’instant</strong><small>« Payer le loyer », « Renouveler le visa »… avec une date et une heure.</small><span className="goal-empty-add"><Plus size={16} /> Ajouter</span></button>}
     {done.length > 0 && <button type="button" className="text-action show-done" aria-expanded={showDone} onClick={() => setShowDone(v => !v)}>{showDone ? 'Masquer' : 'Voir'} les rappels faits ({done.length})</button>}
     {showDone && <div className="list-card">{done.slice(0, 30).map(row)}</div>}
     {editing && <Composer memo={editing === 'new' ? undefined : editing} now={now} onSave={save} onClose={() => setEditing(null)} />}

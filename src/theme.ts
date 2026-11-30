@@ -5,12 +5,12 @@ export type ResolvedTheme = 'clair' | 'sombre' | 'rose'
 export type TextSize = 'standard' | 'grande' | 'tres'
 export type Appearance = { theme: ThemeChoice; textSize: TextSize; reduceMotion: boolean; highContrast: boolean }
 
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'auto', textSize: 'standard', reduceMotion: false, highContrast: false }
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'sombre', textSize: 'standard', reduceMotion: false, highContrast: false }
 
 const THEMES: readonly ThemeChoice[] = ['auto', 'clair', 'sombre', 'rose']
 const SIZES: readonly TextSize[] = ['standard', 'grande', 'tres']
 const STORAGE_KEY = 'forma-appearance'
-const THEME_COLORS: Record<ResolvedTheme, string> = { clair: '#F4F3EF', sombre: '#0F0F11', rose: '#E8CBD4' }
+const THEME_COLORS: Record<ResolvedTheme, string> = { clair: '#F2F2F5', sombre: '#0B0B0D', rose: '#EBCFD8' }
 
 export function isAppearance(value: unknown): value is Appearance {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
@@ -36,8 +36,8 @@ function cacheAppearance(appearance: Appearance) {
 }
 
 export function resolveTheme(choice: ThemeChoice): ResolvedTheme {
-  if (choice !== 'auto') return choice
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'sombre' : 'clair'
+  // « Automatique » n'est plus proposé : un ancien réglage « auto » s'affiche en sombre, l'apparence du journal de quêtes.
+  return choice === 'auto' ? 'sombre' : choice
 }
 
 export function applyAppearance(appearance: Appearance) {
@@ -57,10 +57,5 @@ export function useAppearance(appearance: Appearance) {
     const current: Appearance = { theme, textSize, reduceMotion, highContrast }
     applyAppearance(current)
     cacheAppearance(current)
-    if (theme !== 'auto' || typeof window.matchMedia !== 'function') return
-    const query = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => applyAppearance(current)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
   }, [theme, textSize, reduceMotion, highContrast])
 }

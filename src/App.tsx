@@ -40,6 +40,7 @@ import MemosPage, { DueMemos } from './MemosPage'
 import { complete as completeMemo, isMemo, SNOOZES, type Memo } from './memos'
 import RestMode, { restSkillsLabel } from './RestMode'
 import { activeRests, isPaused, isExcused, isRestPeriod, type Excused, type RestPeriod } from './rest'
+import PlayerCard from './PlayerCard'
 import StreakFlame from './StreakFlame'
 import { useSortable, type SortGroups } from './useSortable'
 import QuickAdd, { type QuickAddPayload, type QuickAddType } from './QuickAdd'
@@ -57,8 +58,8 @@ type Event = { id:string; title:string; date:string; time:string; endTime?:strin
 type AppData = { habits:Habit[]; tasks:Task[]; taskOrder?:string[]; events:Event[]; goals?:Goal[]; completedHabits:Record<string,string[]>; completedEvents?:Record<string,string[]>; activityDays?:string[]; xpLedger?:XpLedger; characterAppearance?:CharacterAppearance; avatarPath?:string; avatarUpdatedAt?:string; lastPenaltyCheckDate?:string; appearance?:Appearance; xpVersion?:number; legacyXpLedger?:XpLedger; timeZone?:string; notifications?:NotificationPrefs; focusGoalId?:string; restPeriods?:RestPeriod[]; excused?:Excused; memos?:Memo[]; widgetKey?:string; todayHidden?:TodaySection[] } & GameState
 const todayKey = () => currentDayKey()
 /** Blocs de la page Aujourd'hui que l'on peut masquer (l'alerte « N'oublie pas » reste toujours visible). */
-type TodaySection='streak'|'progress'|'focus'|'events'|'tasks'|'habits'
-const TODAY_SECTIONS:{id:TodaySection;label:string;hint?:string}[]=[{id:'streak',label:'Série'},{id:'progress',label:'Progression du jour',hint:'Ne compte que les blocs affichés'},{id:'focus',label:'Objectif mis en avant'},{id:'events',label:'Programme',hint:'Activités du calendrier'},{id:'tasks',label:'Tâches'},{id:'habits',label:'Habitudes'}]
+type TodaySection='level'|'streak'|'progress'|'focus'|'events'|'tasks'|'habits'
+const TODAY_SECTIONS:{id:TodaySection;label:string;hint?:string}[]=[{id:'level',label:'XP du jour'},{id:'streak',label:'Série'},{id:'progress',label:'Progression du jour',hint:'Ne compte que les blocs affichés'},{id:'focus',label:'Objectif mis en avant'},{id:'events',label:'Programme',hint:'Activités du calendrier'},{id:'tasks',label:'Tâches'},{id:'habits',label:'Habitudes'}]
 const weekdayOptions=[{day:1,label:'Lun'},{day:2,label:'Mar'},{day:3,label:'Mer'},{day:4,label:'Jeu'},{day:5,label:'Ven'},{day:6,label:'Sam'},{day:0,label:'Dim'}]
 
 function rollOverTasks(value:AppData,today=todayKey()):AppData {return advanceDay(value,today) as AppData}
@@ -666,13 +667,12 @@ useEffect(() => {
     {page==='dashboard'&&<div className={`today ${!shows('habits')?'no-habits':''} ${!shows('events')&&!shows('tasks')?'no-left':''}`}>
      <section className="today-head">
       <div><p className="today-date">{frDate(makeDate(todayKey()),{weekday:'long',day:'numeric',month:'long'})}</p><h1>Aujourd’hui</h1></div>
-      {shows('streak')&&<StreakFlame streak={activityStreak} activeToday={activityDays.has(todayKey())}/>}
      </section>
+     {(shows('level')||shows('streak')||shows('progress')&&(dayTotal>0||restsToday.length>0))&&<PlayerCard ledger={data.xpLedger} today={todayKey()} showXp={shows('level')}
+      streak={shows('streak')?<StreakFlame streak={activityStreak} activeToday={activityDays.has(todayKey())}/>:undefined}
+      day={shows('progress')&&dayTotal>0?{done:dayDone,total:dayTotal,percent:dayProgress}:undefined}
+      status={shows('progress')&&(boostActive(data)||goldBoostActive(data)||data.protectedDays?.includes(todayKey())||restsToday.length>0)?<div className="game-status">{goldBoostActive(data)&&<span>Or ×2 jusqu’à {new Date(data.goldBoostUntil!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>}{restsToday.length>0&&<button type="button" className="game-chip" onClick={()=>setRestOpen(true)}>Mode repos · {restSkillsLabel([...new Set(restsToday.flatMap(r=>r.skillIds))])}</button>}{boostActive(data)&&<span>Boost XP ×2 jusqu’à {new Date(data.boostUntil!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>}{data.protectedDays?.includes(todayKey())&&<span>Journée protégée par un joker</span>}</div>:undefined}/>}
      <DueMemos memos={data.memos||[]} now={nowStamp} onChange={updateMemo}/>
-     {shows('progress')&&(dayTotal>0||restsToday.length>0)&&<div className="day-progress">
-      {dayTotal>0&&<div className="day-progress-label"><span>{dayDone} sur {dayTotal} terminée{dayDone!==1?'s':''}</span><span>{dayProgress} %</span></div>}{(boostActive(data)||goldBoostActive(data)||data.protectedDays?.includes(todayKey())||restsToday.length>0)&&<div className="game-status">{goldBoostActive(data)&&<span>Or ×2 jusqu’à {new Date(data.goldBoostUntil!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>}{restsToday.length>0&&<button type="button" className="game-chip" onClick={()=>setRestOpen(true)}>Mode repos · {restSkillsLabel([...new Set(restsToday.flatMap(r=>r.skillIds))])}</button>}{boostActive(data)&&<span>Boost XP ×2 jusqu’à {new Date(data.boostUntil!).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>}{data.protectedDays?.includes(todayKey())&&<span>Journée protégée par un joker</span>}</div>}
-      {dayTotal>0&&<div className="bar" role="progressbar" aria-label="Progression du jour" aria-valuemin={0} aria-valuemax={100} aria-valuenow={dayProgress}><div style={{width:`${dayProgress}%`}}/></div>}
-     </div>}
      {shows('focus')&&focusGoal&&<FocusGoal goal={focusGoal} today={todayKey()} onOpen={()=>go('goals')}/>}
      {shows('events')&&<section className="list-section today-events">
       <div className="section-head"><h2>Programme</h2><button type="button" className="text-action" onClick={()=>go('calendar')}>Calendrier <ArrowRight size={15}/></button></div>
@@ -752,6 +752,7 @@ useEffect(() => {
       </div>)}
       <SharedTaskRows shared={shared} today={todayKey()} mode={taskFilter==='À faire'?'todo':'done'} onEdit={openEditShared}/>
       {displayedTasks.length+sharedShown===0&&<Empty message={taskFilter==='À faire'?'Tout est fait pour le moment.':'Aucune tâche terminée pour le moment.'}/>}
+      {taskFilter==='À faire'&&displayedTasks.length+sharedShown===0&&<button type="button" className="add-row" onClick={()=>openAdd('task')}><Plus size={16}/> Ajouter</button>}
      </div>
      {ghostTask&&<div ref={taskSort.ghostRef} className="sort-ghost" style={taskSort.ghostStyle} aria-hidden="true"><div className="check-row"><span className="drag-handle"><GripVertical size={18}/></span><span className="round-check" aria-pressed={ghostTask.done}/><div className="row-copy"><span className={ghostTask.done?'is-done':''}>{ghostTask.title}</span><small>{ghostTask.category}</small></div></div></div>}
     </>}
