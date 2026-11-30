@@ -20,3 +20,8 @@ FINISH : unreviewed and undocumented is unfinished; this build ends with the fin
 - Moment signé : valider un élément. La case se remplit depuis ses bords (~150 ms), puis le segment correspondant de la jauge du jour se remplit de gauche à droite (départ +100 ms, ~400 ms), et l'XP du jour compte jusqu'à sa nouvelle valeur (~250 ms) en se soulevant à peine. Décocher vide plus vite que cocher.
 - Rien ne s'anime au chargement de la page ; seules les transitions d'état bougent.
 - Moins d'animations (réglage de l'appli ou du système) : aucun mouvement, mais les changements de couleur et d'opacité restent en fondu de 150 ms pour que l'état reste lisible.
+
+## États vides
+- Aujourd'hui : une simple ligne sous le titre de section, sans carte (la page reste légère ; on ajoute avec le bouton +).
+- Partout ailleurs : une carte avec le message, éventuellement des exemples, puis « Ajouter » en bleu (Habitudes, Tâches, Calendrier, Objectifs, À ne pas oublier). Choix de David, nov. 2026.
+- Cases à cocher : zone de toucher de 44 px, case dessinée de 1,35 rem.

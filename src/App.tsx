@@ -752,6 +752,7 @@ useEffect(() => {
       </div>)}
       <SharedTaskRows shared={shared} today={todayKey()} mode={taskFilter==='À faire'?'todo':'done'} onEdit={openEditShared}/>
       {displayedTasks.length+sharedShown===0&&<Empty message={taskFilter==='À faire'?'Tout est fait pour le moment.':'Aucune tâche terminée pour le moment.'}/>}
+      {taskFilter==='À faire'&&displayedTasks.length+sharedShown===0&&<button type="button" className="add-row" onClick={()=>openAdd('task')}><Plus size={16}/> Ajouter</button>}
      </div>
      {ghostTask&&<div ref={taskSort.ghostRef} className="sort-ghost" style={taskSort.ghostStyle} aria-hidden="true"><div className="check-row"><span className="drag-handle"><GripVertical size={18}/></span><span className="round-check" aria-pressed={ghostTask.done}/><div className="row-copy"><span className={ghostTask.done?'is-done':''}>{ghostTask.title}</span><small>{ghostTask.category}</small></div></div></div>}
     </>}

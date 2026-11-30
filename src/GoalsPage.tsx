@@ -353,14 +353,14 @@ export default function GoalsPage({ goals, today, focusGoalId, userId, shared, i
     {invitationId && <div className="goal-invite-banner"><strong>Invitation à des objectifs à deux</strong>
       <button type="button" className="primary-btn" onClick={() => { void shared.accept(invitationId).then(ok => { if (ok) onInviteDone?.() }) }}>Accepter</button></div>}
     {active.length === 0 && <button type="button" className="goal-empty" onClick={() => setComposer(true)}>
-      <strong>Écris ton premier objectif</strong><small>« 10 000 $ de CA par mois », « Perdre 12 kg d’ici février »…</small>
+      <strong>Écris ton premier objectif</strong><small>« 10 000 $ de CA par mois », « Perdre 12 kg d’ici février »…</small><span className="goal-empty-add"><Plus size={16} /> Ajouter</span>
     </button>}
     {monthly.length > 0 && <section className="goal-section"><h2 className="goal-section-title">Chaque mois</h2><div className="goal-cards">{monthly.map(card)}</div></section>}
     {dated.length > 0 && <section className="goal-section"><h2 className="goal-section-title">À atteindre</h2><div className="goal-cards">{dated.map(card)}</div></section>}
     {shared.space && <section className="goal-section">
       <div className="goal-section-head"><h2 className="goal-section-title">À deux</h2><button type="button" className="text-action" onClick={() => setSpaceOpen(true)}>{shared.members > 1 ? `${shared.members} membres` : 'Inviter'}</button></div>
       {shared.goals.length ? <div className="goal-cards">{shared.goals.map(g => <SwipeRow key={g.id} className="goal-swipe" onEdit={() => openDetails(g.id, true, true)} onDelete={() => setToDelete({ id: g.id, title: g.title, shared: true })}><SharedCard goal={g} today={today} onOpen={() => setSharedPadId(g.id)} /></SwipeRow>)}</div>
-        : <button type="button" className="goal-empty" onClick={() => setComposer(true)}><strong>Un objectif à deux</strong><small>Choisis « À deux » en le créant.</small></button>}
+        : <button type="button" className="goal-empty" onClick={() => setComposer(true)}><strong>Un objectif à deux</strong><small>Choisis « À deux » en le créant.</small><span className="goal-empty-add"><Plus size={16} /> Ajouter</span></button>}
     </section>}
     {shared.error && <p className="goal-error" role="alert">{shared.error} <button type="button" className="text-action" onClick={shared.clearError}>OK</button></p>}
     {done.length > 0 && <section className="goal-section">
