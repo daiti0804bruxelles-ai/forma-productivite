@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { SKILL_GROUPS } from './skillsCatalog'
 import { domainProgress, skillProgress, rankFor, type XpLedger, type XpProgress } from './xpEngine'
@@ -22,29 +22,59 @@ function Bar({ progress }: { progress: XpProgress }) {
 type Domain = { id: string; name: string; progress: XpProgress }
 
 /** Hexagone : une branche par domaine. L'échelle s'adapte pour que la forme reste lisible, même au début. */
+/** Durée d'appui sur le nom d'un domaine avant d'afficher son niveau (un appui court ouvre toujours le détail). */
+const HOLD_MS = 350
+
 function Radar({ domains, onOpen }: { domains: Domain[]; onOpen: (id: string) => void }) {
   const values = domains.map(d => position(d.progress))
   const scale = Math.max(2, Math.ceil(Math.max(...values) * 1.25))
   const ratios = values.map(v => Math.max(0.1, v / scale))
   const polygon = ratios.map((r, i) => point(i, r).join(',')).join(' ')
   const ring = (r: number) => domains.map((_, i) => point(i, r).join(',')).join(' ')
-  return <svg className="radar" viewBox="0 0 320 276" role="group" aria-label="Niveaux par domaine">
+
+  // Bulle « Niv. N » : apparaît tant qu'on appuie sur un point (ou longuement sur un nom), disparaît peu après le relâchement.
+  const [shown, setShown] = useState<number | null>(null)
+  const holdTimer = useRef<number>(0)
+  const hideTimer = useRef<number>(0)
+  const heldLong = useRef(false)
+  useEffect(() => () => { clearTimeout(holdTimer.current); clearTimeout(hideTimer.current) }, [])
+  const show = (i: number) => { clearTimeout(hideTimer.current); setShown(i) }
+  const release = () => { clearTimeout(holdTimer.current); clearTimeout(hideTimer.current); hideTimer.current = window.setTimeout(() => setShown(null), 1200) }
+  const holdLabel = (i: number) => { heldLong.current = false; clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { heldLong.current = true; show(i) }, HOLD_MS) }
+
+  const bubble = shown === null ? null : (() => {
+    const [x, y] = point(shown, ratios[shown])
+    const label = `${SHORT_NAMES[domains[shown].id] ?? domains[shown].name} · Niv. ${domains[shown].progress.level}`
+    const w = label.length * 6.2 + 18, h = 24
+    const bx = Math.min(320 - w - 2, Math.max(2, x - w / 2)), by = Math.max(2, y - h - 10)
+    return <g className="radar-bubble" aria-hidden="true" pointerEvents="none">
+      <rect x={bx} y={by} width={w} height={h} rx={8} />
+      <text x={bx + w / 2} y={by + h / 2 + 4.5} textAnchor="middle">{label}</text>
+    </g>
+  })()
+
+  return <svg className="radar" viewBox="0 0 320 276" role="group" aria-label="Niveaux par domaine" onContextMenu={e => e.preventDefault()}>
     {[1 / 3, 2 / 3, 1].map(r => <polygon key={r} className="radar-ring" points={ring(r)} />)}
     {domains.map((_, i) => { const [x, y] = point(i, 1); return <line key={i} className="radar-axis" x1={CX} y1={CY} x2={x} y2={y} /> })}
     <g className="radar-shape">
       <polygon className="radar-area" points={polygon} />
-      {ratios.map((r, i) => { const [x, y] = point(i, r); return <circle key={i} className="radar-dot" cx={x} cy={y} r={3.5} /> })}
+      {ratios.map((r, i) => { const [x, y] = point(i, r); return <circle key={i} className={`radar-dot ${shown === i ? 'is-shown' : ''}`} cx={x} cy={y} r={shown === i ? 5 : 3.5} /> })}
     </g>
+    {ratios.map((r, i) => { const [x, y] = point(i, r); return <circle key={i} className="radar-hit" cx={x} cy={y} r={14} aria-hidden="true"
+      onPointerDown={() => show(i)} onPointerUp={release} onPointerLeave={release} onPointerCancel={release} /> })}
     {domains.map((d, i) => {
       const [x, y] = point(i, 1.2)
       const anchor = Math.abs(x - CX) < 4 ? 'middle' : x > CX ? 'start' : 'end'
       const dy = y < CY - 4 ? -2 : y > CY + 4 ? 12 : 4
       return <g key={d.id} className="radar-label" role="button" tabIndex={0} aria-label={`${d.name}, niveau ${d.progress.level}`}
-        onClick={() => onOpen(d.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(d.id) } }}>
+        onPointerDown={() => holdLabel(i)} onPointerUp={release} onPointerLeave={release} onPointerCancel={release}
+        onClick={() => { if (heldLong.current) { heldLong.current = false; return } onOpen(d.id) }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(d.id) } }}>
         <circle cx={x} cy={y + dy - 4} r={30} fill="transparent" />
         <text x={x} y={y + dy} textAnchor={anchor}>{SHORT_NAMES[d.id] ?? d.name}</text>
       </g>
     })}
+    {bubble}
   </svg>
 }
 
