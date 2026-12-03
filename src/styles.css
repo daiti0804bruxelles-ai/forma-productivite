@@ -451,6 +451,29 @@ html[data-sorting] .fab { opacity: 0; pointer-events: none; }
 .schedule-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .schedule-subtitle { margin-bottom: 4px; color: var(--text-2); font-size: var(--fs-sm); font-weight: 600; }
 .selected-panel .event-row, .selected-panel .add-row { padding-left: 0; padding-right: 0; }
+/* Agenda du jour (Calendrier) : heure de début au-dessus de l'heure de fin, titre sur toute la largeur restante,
+   une seule ligne de détails, toute la ligne s'ouvre pour modifier (la suppression est dans la fiche). */
+.agenda-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--line); }
+.agenda-row:last-of-type { border-bottom: 0; }
+.agenda-main { flex: 1; min-width: 0; display: grid; grid-template-columns: 3rem 4px minmax(0, 1fr); column-gap: 12px; padding: 12px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.agenda-time { display: grid; align-content: start; gap: 2px; font-variant-numeric: lining-nums tabular-nums; }
+.agenda-time b { font-size: var(--fs-md); font-weight: 700; line-height: 1.2; }
+.agenda-time small { color: var(--text-2); font-size: var(--fs-sm); line-height: 1.2; }
+.agenda-main .event-stripe { height: auto; min-height: 1.6rem; align-self: stretch; }
+.agenda-copy { display: grid; align-content: start; gap: 3px; min-width: 0; }
+.agenda-copy > span { font-size: var(--fs-md); font-weight: 500; line-height: 1.25; text-wrap: pretty; overflow-wrap: anywhere; }
+.agenda-copy small { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.2; }
+.agenda-copy small svg { flex: none; }
+/* Passé : en retrait ; en cours : heure et libellé dans la couleur d'accent. */
+.agenda-row.is-past .agenda-main { opacity: .5; }
+.agenda-row.is-now .agenda-time b, .agenda-live { color: var(--accent); }
+.agenda-live { font-weight: 700; }
+@media (hover: hover) and (pointer: fine) { .agenda-main:hover .agenda-copy > span { color: var(--accent); } }
+/* Ligne « maintenant » entre ce qui est passé et ce qui vient. */
+.agenda-now { display: flex; align-items: center; gap: 8px; margin: -1px 0; color: var(--accent); font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.agenda-now::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.agenda-now::after { content: ''; flex: 1; height: 2px; border-radius: 1px; background: var(--accent); }
+.agenda-now span { order: -1; min-width: 3rem; }
 
 /* ───────────── XP : compétences, difficulté, jours, montée de niveau ───────────── */
 .chip small { font-size: .75em; font-weight: 600; opacity: .7; margin-left: 2px; }

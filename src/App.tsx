@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, MoreHorizontal, GripVertical, ChevronDown, Plus, Repeat2, Settings, Sparkles, Trash2, X, Pencil, Download, Upload, ShieldCheck, Sunrise, Sun, Moon, ListTodo, Palette, Globe, History, Bell, BellRing, Smartphone } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { FormEvent, ReactNode } from 'react'
@@ -776,7 +776,17 @@ useEffect(() => {
       <section className="panel selected-panel">
        <h2 className="selected-title">{frDate(makeDate(selectedDate),{weekday:'long',day:'numeric',month:'long'})}</h2>
        <div className="schedule-block"><div className="schedule-subtitle">Activités</div>
-        {selectedEvents.map(ev=><div className="event-row" key={ev.id}>{ev.skillIds?.length&&selectedDate===todayKey()?<RoundCheck done={completedEventsToday.includes(ev.id)} label={`${completedEventsToday.includes(ev.id)?'Annuler':'Valider'} ${ev.title}`} onToggle={()=>checkEvent(ev)}/>:null}<span className="event-time">{ev.time}{ev.endTime?` – ${ev.endTime}`:''}</span><span className={`event-stripe ${categoryClass[ev.category]||'lavender'}`}/><div className="row-copy"><span>{ev.title}</span><small>{ev.category}{ev.monthDay?` · ${monthDayLabel(ev.monthDay)}`:ev.repeatDays?' · chaque semaine':''}{ev.skillIds?.length?` · +${xpForDifficulty(ev.difficulty)*ev.skillIds.length} XP`:''}</small></div><button type="button" className="small-icon" aria-label={`Modifier ${ev.title}`} onClick={()=>openEdit('event',ev)}><Pencil size={16}/></button><button type="button" className="small-icon" aria-label={`Supprimer ${ev.title}`} onClick={()=>deleteItem('event',ev.id)}><Trash2 size={16}/></button></div>)}
+        {(()=>{const isToday=selectedDate===todayKey();const nextIdx=isToday?selectedEvents.findIndex(ev=>ev.time>nowTime):-1;return selectedEvents.map((ev,idx)=>{const xp=Boolean(ev.skillIds?.length);const done=completedEventsToday.includes(ev.id);const past=isToday&&eventPast(ev);const ongoing=isToday&&!past&&ev.time<=nowTime;return <Fragment key={ev.id}>
+         {isToday&&idx===nextIdx&&idx>0&&!(selectedEvents[idx-1]&&selectedEvents[idx-1].time<=nowTime&&!eventPast(selectedEvents[idx-1]))&&<div className="agenda-now" aria-label={`Il est ${nowTime}`}><span>{nowTime}</span></div>}
+         <div className={`agenda-row ${past?'is-past':''} ${ongoing?'is-now':''}`}>
+          <button type="button" className="agenda-main" onClick={()=>openEdit('event',ev)}>
+           <span className="agenda-time"><b>{ev.time}</b>{ev.endTime&&<small>{ev.endTime}</small>}</span>
+           <span className={`event-stripe ${categoryClass[ev.category]||'lavender'}`}/>
+           <span className="agenda-copy"><span className={done?'is-done':''}>{ev.title}</span><small>{ongoing&&<b className="agenda-live">En cours ·</b>}{ev.category}{xp?` · +${xpForDifficulty(ev.difficulty)*(ev.skillIds?.length||0)} XP`:''}{ev.monthDay?` · ${monthDayLabel(ev.monthDay)}`:ev.repeatDays?<Repeat2 size={13} aria-label="chaque semaine"/>:null}</small></span>
+          </button>
+          {xp&&isToday&&<RoundCheck done={done} label={`${done?'Annuler':'Valider'} ${ev.title}`} onToggle={()=>checkEvent(ev)}/>}
+         </div>
+        </Fragment>})})()}
         {selectedEvents.length===0&&<Empty message="Aucune activité prévue."/>}
         <button type="button" className="add-row" onClick={()=>openAdd('event',selectedDate)}><Plus size={16}/> Ajouter une activité</button>
        </div>
